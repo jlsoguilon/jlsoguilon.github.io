@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AR Adjudication Desk</title>
+<meta name="claude:search" content="A claims worklist for an accounts receivable specialist. Upload 835 ERA remittance files or claim exports to see each claim's paid, allowed, patient responsibility and denial codes, track status and follow-up dates, reconcile by payer and draft appeal or call notes. Looks like a sky-blue billing console with a denial code library.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact billing console — numbers first, no decoration
+   IDEA: an EOB / remittance advice turned into a live worklist
+   PICTURE: the worklist itself, under a sky band holding the finding and four figures
+   COLOUR and TYPE: sky #4fb3e8 field, ink #10223a, orange #ff7a1a for money at risk; Outfit + Inter
+   LAYOUT: band → tabs → working view; tables stack on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#95a9c0);--sky:#4fb3e8;--band:light-dark(#4fb3e8,#12385a);--bandink:light-dark(#0b1d33,#eaf4fc);--line:light-dark(#d9e3ed,#22384f);--card:light-dark(#f3f8fc,#0f2139);--org:#ff7a1a;--orgink:light-dark(#b94d00,#ffa462)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:15px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;width:100%}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script data-own>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header.band{background:var(--band);color:var(--bandink)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px 40px;align-items:end}
+.kick{font-size:15px;font-weight:600;opacity:.85;margin-bottom:10px}
+#finding{font-size:clamp(28px,3.6vw,44px);text-wrap:balance}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;border-radius:14px;overflow:hidden}
+.kpi{background:light-dark(rgba(255,255,255,.55),rgba(0,0,0,.25));padding:14px 16px}
+.kpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;font-weight:500}
+.kpi.risk b{color:light-dark(#a84400,#ffa462)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.acts button{background:light-dark(#fff,#0b1726);border-color:transparent}
+.acts .pri{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;margin-top:12px;opacity:.9}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <div class="kick">AR Adjudication Desk</div>
+    <h1 id="finding">Load a remit to start working claims</h1>
+   </div>
+   <div class="kpis">
+    <div class="kpi"><b id="kOpen">$0.00</b><span>Open insurance A/R</span></div>
+    <div class="kpi"><b id="kPaid">$0.00</b><span>Collected from payers</span></div>
+    <div class="kpi risk"><b id="kRisk">$0.00</b><span>At risk in denials</span></div>
+    <div class="kpi"><b id="kDue">0</b><span>Follow-ups due today</span></div>
+   </div>
+  </div>
+  <div class="acts">
+   <button class="pri" id="b835">Import 835 / ERA</button>
+   <button id="bCsv">Import Waystar export</button>
+   <button id="bAdd">Add claim</button>
+   <input type="file" id="f835" accept=".835,.txt,.edi,.era,.x12,.dat" multiple hidden>
+   <input type="file" id="fCsv" accept=".csv,.tsv,.xlsx,.xls" hidden>
+  </div>
+  <div class="note">Patient names, member IDs and birth dates are dropped on import. Only claim numbers, payer, dates, amounts and codes are kept. You can also drop files anywhere on this page.</div>
+ </div>
+</header>
+
+<style>
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(4vw,16px)}
+nav.tabs a{flex:none;padding:14px 14px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+nav.tabs a.on{color:var(--ink);border-color:var(--sky)}
+.view{display:none}.view.on{display:block}
+</style>
+<nav class="tabs"><div class="wrap">
+ <a href="#worklist" data-v="worklist">Worklist</a>
+ <a href="#reconcile" data-v="reconcile">Reconcile</a>
+ <a href="#codes" data-v="codes">Denial codes</a>
+ <a href="#imports" data-v="imports">Imports</a>
+</div></nav>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar input{max-width:320px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;font-size:13px;font-weight:600}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--line)}
+.pill.Paid{background:var(--sky);color:#0b1d33;border-color:var(--sky)}
+.pill.Denied{background:var(--org);color:#2b1000;border-color:var(--org)}
+.pill.Partial{border-color:var(--org);color:var(--orgink)}
+.pill.Patient{border-style:dashed;border-color:var(--sky)}
+.pill.Closed,.pill.Reversed{opacity:.65}
+#list tr{cursor:pointer}#list tr:hover td{background:var(--card)}
+.due{color:var(--orgink);font-weight:600}
+.empty{padding:40px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.sample{font-size:13px;color:var(--mut);margin:0 0 10px}
+.sample button{min-height:32px;font-size:13px;padding:0 10px;margin-left:6px}
+</style>
+<main>
+<section class="band view" id="v-worklist"><div class="wrap">
+ <p class="sample" id="sampleNote" hidden>Showing sample claims so you can see how it works. <button id="clearSample">Clear sample claims</button></p>
+ <div class="bar">
+  <input id="q" type="search" placeholder="Search claim #, payer, code…" aria-label="Search claims">
+  <select id="sort" aria-label="Sort" style="max-width:200px">
+   <option value="fu">Sort: follow-up date</option><option value="risk">Sort: $ at risk</option><option value="dos">Sort: oldest DOS</option><option value="claim">Sort: claim #</option>
+  </select>
+ </div>
+ <div class="chips" id="chips" style="margin-bottom:14px"></div>
+ <table class="stack">
+  <thead><tr><th>Claim #</th><th>Payer</th><th>DOS</th><th class="num">Billed</th><th class="num">Paid</th><th class="num">At risk</th><th>Status</th><th>Codes</th><th>Follow-up</th></tr></thead>
+  <tbody id="list"></tbody>
+ </table>
+ <div id="listEmpty" class="empty" hidden>No claims match. Import an 835 or Waystar export, or add a claim.</div>
+ <div class="bar" style="margin-top:20px">
+  <button id="bExport">Download CSV</button>
+  <button id="bCopy">Copy CSV</button>
+  <button id="bCloud" hidden>Save worklist to this page</button>
+  <button id="bClear">Clear all claims</button>
+  <span class="mut" id="saveState" style="font-size:13px"></span>
+ </div>
+</div></section>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:24px;margin-bottom:12px}
+.agerow{display:grid;grid-template-columns:7em minmax(0,1fr) 7.5em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.track{height:22px;background:var(--card);border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--sky)}
+.track i.old{background:var(--org)}
+</style>
+<section class="band view" id="v-reconcile"><div class="wrap">
+ <h2>By payer</h2>
+ <div class="scroll"><table>
+  <thead><tr><th>Payer</th><th class="num">Claims</th><th class="num">Billed</th><th class="num">Allowed</th><th class="num">Paid</th><th class="num">Patient resp</th><th class="num">Contractual</th><th class="num">At risk</th></tr></thead>
+  <tbody id="byPayer"></tbody>
+ </table></div>
+ <div class="grid2" style="margin-top:32px">
+  <div><h2>Aging of open A/R</h2><p class="mut" style="margin-top:0;font-size:15px">Days since date of service, unpaid insurance balance only.</p><div id="aging"></div></div>
+  <div><h2>Under expected payment</h2><p class="mut" style="margin-top:0;font-size:15px">Claims where you set an expected amount and the payer paid less.</p>
+   <table class="stack"><thead><tr><th>Claim #</th><th>Payer</th><th class="num">Expected</th><th class="num">Paid</th><th class="num">Short</th></tr></thead><tbody id="under"></tbody></table>
+   <div id="underEmpty" class="empty" hidden>No underpayments. Open a claim and enter its expected payment to check it.</div>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.code{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.code b{font:600 20px/1.2 Outfit,sans-serif}
+.code p{margin:2px 0 0;font-size:15px}
+.code .step{color:var(--mut)}
+.tag{font-size:13px;font-weight:600;color:var(--mut);margin-left:6px}
+</style>
+<section class="band view" id="v-codes"><div class="wrap">
+ <div class="bar"><input id="cq" type="search" placeholder="Code or words, e.g. 197, bundled, auth" aria-label="Search codes"></div>
+ <p class="mut" style="font-size:13px;margin:0 0 6px">Plain-language summaries of common codes. Check the official X12 CARC/RARC lists and the payer's policy before an appeal.</p>
+ <h2 style="margin-top:18px">Group codes</h2><div id="groups"></div>
+ <h2 style="margin-top:28px">Adjustment reason codes (CARC)</h2><div id="carcs"></div>
+ <h2 style="margin-top:28px">Remark codes (RARC)</h2><div id="rarcs"></div>
+</div></section>
+
+<style>
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:center;max-width:720px}
+.map label{font-size:15px;overflow-wrap:anywhere}
+.drop{color:var(--orgink);font-size:13px;font-weight:600}
+</style>
+<section class="band view" id="v-imports"><div class="wrap">
+ <div id="mapper" hidden>
+  <h2>Match the columns</h2>
+  <p class="mut" style="font-size:15px;margin-top:0" id="mapInfo"></p>
+  <div class="map" id="mapRows"></div>
+  <div class="bar" style="margin-top:18px"><button class="pri" id="mapGo">Import rows</button><button id="mapCancel">Cancel</button></div>
+ </div>
+ <h2 style="margin-top:8px">Import history</h2>
+ <table class="stack"><thead><tr><th>When</th><th>File</th><th>Type</th><th>Result</th></tr></thead><tbody id="log"></tbody></table>
+ <div id="logEmpty" class="empty" hidden>Nothing imported yet.</div>
+</div></section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(5,14,28,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow-y:auto}
+.ov.on{display:flex}
+.dlg{background:var(--bg);border-radius:16px;width:min(760px,100%);padding:clamp(18px,3vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dlg h3{font-size:28px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.fields label{font-size:13px;font-weight:600;color:var(--mut);display:grid;gap:4px}
+.money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border-radius:12px;overflow:hidden;margin:16px 0}
+.money div{background:var(--card);padding:10px 12px}.money b{display:block;font:600 20px Outfit,sans-serif;white-space:nowrap}.money span{font-size:13px;color:var(--mut)}
+.adj td{font-size:15px}
+.tpl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#tplOut{width:100%;min-height:180px;font:14px/1.5 ui-monospace,Menlo,monospace}
+.hist{font-size:13px;color:var(--mut);padding-left:18px}
+@media(max-width:600px){.fields,.money{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw;font-size:15px}
+#toast.on{display:flex}#toast button{min-height:36px;background:transparent;color:var(--bg);border-color:var(--bg)}
+#dropzone{position:fixed;inset:10px;border:3px dashed var(--sky);border-radius:20px;background:light-dark(rgba(79,179,232,.15),rgba(79,179,232,.2));display:none;align-items:center;justify-content:center;font:600 28px Outfit,sans-serif;z-index:40;pointer-events:none}
+#dropzone.on{display:flex}
+</style>
+<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dTitle" id="dlg"></div></div>
+<div id="toast"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+<div id="dropzone">Drop 835 or Waystar file</div>
+
+<script type="application/json" id="saved" data-own>{"claims":{},"log":[],"savedAt":0}</script>
+<script data-own>
+{
+const SRC=(()=>{const r=document.documentElement.cloneNode(true);r.removeAttribute('data-theme');r.querySelectorAll('script:not([data-own])').forEach(s=>s.remove());return '<!DOCTYPE html>\n'+r.outerHTML})();
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const addDays=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const ymd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const daysSince=s=>s?Math.floor((ymd(today())-ymd(s))/864e5):null;
+const usd=n=>(n<0?'-':'')+'$'+Math.abs(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,'').replace(/^\((.*)\)$/,'-$1'));return isFinite(n)?n:0};
+const normDate=v=>{v=String(v||'').trim();let m;
+ if(m=v.match(/^(\d{4})(\d{2})(\d{2})$/))return `${m[1]}-${m[2]}-${m[3]}`;
+ if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+ if(m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){let y=+m[3];if(y<100)y+=2000;return `${y}-${pad(m[1])}-${pad(m[2])}`}
+ return ''};
+const fmtD=s=>{if(!s)return '';const d=ymd(s);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+const key=s=>String(s||'').trim().toUpperCase();
+
+const STATUSES=['Submitted','Accepted','Pending','Paid','Partial','Denied','Patient resp','Appealed','Rebilled','Reversed','Closed'];
+const OPEN=['Submitted','Accepted','Pending'];const WORK=['Denied','Partial','Appealed','Rebilled'];
+
+const GROUPS={CO:'Contractual obligation: provider writes it off, do not bill the patient.',PR:'Patient responsibility: bill the patient (or secondary insurance).',OA:'Other adjustment: neither CO nor PR, often coordination of benefits.',PI:'Payer-initiated reduction: payer decided, no patient liability.',CR:'Correction or reversal of a prior claim.'};
+const CARC={
+'1':['Deductible amount','Bill patient or secondary. Confirm the deductible in eligibility.',1],
+'2':['Coinsurance amount','Bill patient or secondary.',1],
+'3':['Co-payment amount','Collect from patient if not paid at the visit.',1],
+'4':['Procedure code doesn\'t match the modifier, or a required modifier is missing','Check modifiers (e.g. -25, -59/-XS, -RT/-LT) against the note; correct and rebill.'],
+'5':['Procedure code or bill type doesn\'t match place of service','Fix the place of service / bill type and send a corrected claim.'],
+'6':['Procedure doesn\'t match the patient\'s age','Verify DOB on file matches the payer; correct demographics and rebill.'],
+'11':['Diagnosis doesn\'t support the procedure','Review ICD-10 wound codes with coding; correct the claim or appeal with notes.'],
+'15':['Authorization number missing, invalid, or doesn\'t apply','Find the auth number, add it, and resubmit.'],
+'16':['Claim is missing information or has a billing error','Read the remark code for what is missing; fix it and send a corrected claim.'],
+'18':['Exact duplicate claim or service','Check whether the original was paid. Don\'t rebill; call the payer if the original is unpaid.'],
+'22':['May be covered by another payer (coordination of benefits)','Verify other coverage with the patient; bill primary first or have the patient update COB.'],
+'23':['Impact of prior payer\'s payment or adjustment','Normal on a secondary claim; post it.',1],
+'24':['Covered under capitation or managed care plan','Usually written off per the contract.'],
+'26':['Service before coverage started','Check eligibility dates; bill the right payer or the patient.'],
+'27':['Service after coverage ended','Get the new insurance and bill the right payer.'],
+'29':['Timely filing limit expired','Find proof of timely submission (e.g. clearinghouse acceptance report) and appeal; otherwise write off.'],
+'31':['Patient can\'t be identified as the payer\'s member','Check member ID, name and DOB against the card; correct and rebill.'],
+'45':['Charge exceeds the fee schedule or contracted rate','Contractual write-off. Check that the allowed amount matches the fee schedule.',1],
+'50':['Not medically necessary per the payer','Pull wound notes (measurements, photos, plan of care), check the LCD, and appeal.'],
+'96':['Non-covered charge','Read the remark code. If an ABN or waiver was signed, bill the patient.'],
+'97':['Bundled into another service already paid','Check NCCI edits. If truly separate, add -59/-XS with documentation and rebill; otherwise write off.'],
+'109':['Not covered by this payer; send to the correct payer','Confirm the right insurance and submit there.'],
+'119':['Benefit maximum reached for the period','Confirm visits used; bill secondary or the patient.'],
+'146':['Diagnosis code invalid for the date of service','Update to a valid ICD-10 code and rebill.'],
+'151':['Information doesn\'t support this many services or this frequency','Appeal with documentation showing the need for each visit.'],
+'167':['Diagnosis not covered','Compare against the LCD covered-diagnosis list; correct coding or appeal.'],
+'170':['Not paid when billed by this provider type','Check credentialing and the rendering provider on the claim.'],
+'181':['Procedure code invalid on the date of service','Update the code and rebill.'],
+'182':['Modifier invalid on the date of service','Update the modifier and rebill.'],
+'185':['Rendering provider not eligible for this service','Check provider enrollment / credentialing.'],
+'197':['Precertification / authorization absent','Check if auth was obtained; add the number and rebill, or request retro auth and appeal.'],
+'198':['Authorization exceeded','Request additional units or an extension, then appeal.'],
+'204':['Not covered under the patient\'s current plan','Bill the patient if a waiver was signed, or appeal.'],
+'234':['Procedure not paid separately','Usually written off.'],
+'236':['Procedure or modifier pair not allowed together on the same day (NCCI)','Review modifier use; correct and rebill or write off.'],
+'242':['Not provided by a network or primary care provider','Check network status; appeal or bill the patient per policy.'],
+'252':['Attachment or other documentation required','Send records (wound notes, photos) through the clearinghouse attachment or payer portal.'],
+'253':['Sequestration: reduction in federal payment','Medicare 2% reduction. Write off.',1],
+'A1':['Claim or service denied','Read the remark code; call the payer if unclear.'],
+'B7':['Provider not certified for this service on this date','Check credentialing dates.'],
+'B15':['Needs a qualifying service that wasn\'t received or covered','Check that the qualifying service was billed and paid.']};
+const RARC={
+'M15':'Separately billed services or tests were bundled.','M80':'Not covered when done in the same session as another processed service.','M86':'Denied because a same or similar service was already paid in the allowed time frame.','MA04':'Secondary payment needs the primary payer\'s payment information.','MA18':'Claim info was forwarded to the patient\'s supplemental insurer.','MA130':'Incomplete or invalid claim with no appeal rights; submit a new, corrected claim.','N4':'Prior insurance EOB missing, incomplete or invalid.','N20':'Not payable with another service on the same date.','N30':'Patient not eligible for this service.','N115':'Decision based on a Local Coverage Determination (LCD).','N130':'Check plan benefit documents for coverage limits.','N290':'Rendering provider identifier missing or invalid.','N362':'Days or units of service exceed the allowed maximum.','N386':'Decision based on a National Coverage Determination (NCD).','N479':'Missing explanation of benefits (COB or Medicare Secondary Payer).','N522':'Duplicate of a claim processed or to be processed as a crossover.'};
+const isExpected=a=>!!(CARC[a.code]&&CARC[a.code][2]);
+
+let S={claims:{},log:[],savedAt:0,sample:false};
+let undoSnap=null,view='worklist',filter='All',dirtyCloud=false,current=null;
+
+function calc(c){
+ const adj=c.adj||[];
+ c.prAmt=c.pr??adj.filter(a=>a.g==='PR').reduce((s,a)=>s+a.amt,0);
+ c.contract=adj.filter(a=>a.g!=='PR'&&isExpected(a)).reduce((s,a)=>s+a.amt,0);
+ c.risk=adj.filter(a=>a.g!=='PR'&&!isExpected(a)).reduce((s,a)=>s+a.amt,0);
+ if(c.status==='Denied'&&c.risk<0.005)c.risk=Math.max(0,(c.billed||0)-(c.paid||0)-(c.prAmt||0));
+ if(c.status==='Partial'&&c.risk<0.005&&c.expected>0)c.risk=Math.max(0,c.expected-(c.paid||0));
+ c.allowed=c.allowedIn??((c.paid||0)+(c.prAmt||0));
+ return c}
+const openBal=c=>OPEN.includes(c.status)?Math.max(0,(c.billed||0)-(c.paid||0)):WORK.includes(c.status)?c.risk:0;
+const codesOf=c=>[...(c.adj||[]).filter(a=>!isExpected(a)).map(a=>a.g+'-'+a.code),...(c.rarc||[])].filter((v,i,a)=>a.indexOf(v)===i);
+
+/* ---------- 835 ---------- */
+function parse835(text){
+ text=String(text).replace(/^﻿/,'');
+ const i=text.indexOf('ISA');if(i<0)throw new Error('No ISA segment found: this does not look like an 835 file.');
+ text=text.slice(i);const el=text[3];const parts=text.slice(0,250).split(el);
+ const sub=parts[16]?parts[16][0]:':';let seg=parts[16]?parts[16][1]:'~';
+ if(seg==='\r'||seg==='\n'){seg='\n'}else text=text.replace(/\r?\n/g,'');
+ const segs=text.split(seg).map(s=>s.trim()).filter(Boolean).map(s=>s.split(el));
+ if(!segs.some(s=>s[0]==='ST'&&s[1]==='835'))throw new Error('This X12 file is not an 835 remittance.');
+ const out=[];let payer='',check='',payDate='',c=null,svc=null;
+ const push=()=>{if(c){c.payer=payer;c.check=check;c.payDate=payDate;out.push(c)}c=null;svc=null};
+ for(const s of segs){const t=s[0];
+  if(t==='ST'){push();payer='';check='';payDate=''}
+  else if(t==='BPR')payDate=normDate(s[16]);
+  else if(t==='TRN')check=s[2]||'';
+  else if(t==='N1'&&s[1]==='PR'&&!c)payer=s[2]||'';
+  else if(t==='CLP'){push();c={id:s[1],clp:s[2],billed:num(s[3]),paid:num(s[4]),pr:num(s[5]),pcid:s[7]||'',adj:[],rarc:[],lines:[],dos:''}}
+  else if(!c)continue;
+  else if(t==='CAS'){for(let k=2;k<s.length;k+=3)if(s[k])c.adj.push({g:s[1],code:s[k],amt:num(s[k+1]),line:svc?svc.code:''})}
+  else if(t==='SVC'){svc={code:(s[1]||'').split(sub).slice(1).join(' '),charge:num(s[2]),paid:num(s[3])};c.lines.push(svc)}
+  else if(t==='DTM'&&['232','472','150'].includes(s[1])&&!c.dos)c.dos=normDate(s[2]);
+  else if(t==='AMT'&&s[1]==='AU')c.allowedIn=num(s[2]);
+  else if(t==='AMT'&&s[1]==='B6')c.b6=(c.b6||0)+num(s[2]);
+  else if(t==='MOA'){for(let k=3;k<=7;k++)if(s[k])c.rarc.push(s[k])}
+  else if(t==='MIA'){for(const k of [5,20,21,22,23])if(s[k])c.rarc.push(s[k])}
+  else if(t==='LQ'&&s[1]==='HE')c.rarc.push(s[2]);
+  /* NM1 (patient / insured names and IDs) is skipped on purpose */
+ }
+ push();
+ for(const c of out){if(c.b6!=null&&c.allowedIn==null)c.allowedIn=c.b6;delete c.b6;
+  const x=calc({...c,status:''});
+  c.status=c.clp==='22'?'Reversed':c.clp==='4'?'Denied':c.paid<=0?(x.risk>0.004?'Denied':x.prAmt>0?'Patient resp':'Denied'):(x.risk>0.004?'Partial':'Paid')}
+ return out}
+
+function merge835(list,file){
+ snapshot();let n=0,nNew=0;
+ for(const r of list){const k=key(r.id);if(!k)continue;const old=S.claims[k];
+  const c=Object.assign(old||{notes:'',history:[],expected:null,followUp:''},{
+   id:r.id,pcid:r.pcid,payer:r.payer||old?.payer||'',dos:r.dos||old?.dos||'',billed:r.billed,paid:r.paid,pr:r.pr,allowedIn:r.allowedIn,adj:r.adj,rarc:[...new Set(r.rarc)],lines:r.lines,check:r.check,payDate:r.payDate,status:r.status});
+  if(WORK.includes(c.status)&&!c.followUp)c.followUp=addDays(2);
+  if(['Paid','Patient resp'].includes(c.status))c.followUp='';
+  c.history.push({t:today(),m:`835 ${r.check||''}: ${c.status}, paid ${usd(r.paid)}`});
+  calc(c);S.claims[k]=c;n++;if(!old)nNew++}
+ S.log.unshift({t:new Date().toLocaleString(),f:file,type:'835 / ERA',r:`${n} claims (${nNew} new)`});
+ save();render();toast(`${n} claims read from ${file}`)}
+
+/* ---------- CSV / Waystar ---------- */
+function parseCSV(t){t=t.replace(/^﻿/,'');const d=(t.split('\n')[0].match(/\t/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?'\t':',';
+ const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch==='"')q=true;else if(ch===d){row.push(f);f=''}
+  else if(ch==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=ch}
+ if(f||row.length){row.push(f.replace(/\r$/,''));rows.push(row)}
+ return rows.filter(r=>r.some(x=>x.trim()))}
+const FIELDS={claim:'Claim #',pcid:'Payer claim #',payer:'Payer',dos:'Date of service',billed:'Billed',allowed:'Allowed',paid:'Paid',pr:'Patient resp',status:'Status',codes:'Denial / reason codes',check:'Check / EFT #'};
+function guess(h){h=h.toLowerCase();
+ if(/payer\s*(claim|icn|ctrl|control)|icn\b/.test(h))return 'pcid';
+ if(/payer|insurance|carrier|plan/.test(h)&&!/patient|member|subscriber/.test(h))return 'payer';
+ if(/provider|facility|clinic|location|npi|tax/.test(h))return '';
+ if(/name|first|last|dob|birth|ssn|social|member|subscriber|address|phone|insured|mrn|email|zip/.test(h))return 'BLOCK';
+ if(/claim\s*(#|no|num|id)|patient\s*control|pcn|account|acct|invoice|^claim$/.test(h))return 'claim';
+ if(/dos|date of service|service date|from date|svc date|service from/.test(h))return 'dos';
+ if(/allowed/.test(h))return 'allowed';
+ if(/patient\s*(resp|bal|portion)|pt\s*resp|pr amount/.test(h))return 'pr';
+ if(/date/.test(h)&&!/service|dos/.test(h))return '';
+ if(/billed|charge/.test(h))return 'billed';
+ if(/paid|payment|pmt/.test(h))return 'paid';
+ if(/status/.test(h))return 'status';
+ if(/reason|denial|carc|adj.*code|remark|rarc/.test(h))return 'codes';
+ if(/check|eft|trace/.test(h))return 'check';
+ return ''}
+let pending=null;
+function showMapper(rows,file){
+ if(rows.length<2){toast('That file has no data rows.');return}
+ const hdr=rows[0];pending={rows,file,map:hdr.map(guess)};
+ const used=new Set();pending.map=pending.map.map(m=>m&&m!=='BLOCK'&&used.has(m)?'':(used.add(m),m));
+ $('#mapInfo').textContent=`${file}: ${rows.length-1} rows. Columns with patient details are dropped and can't be imported.`;
+ $('#mapRows').innerHTML=hdr.map((h,i)=>`<label for="m${i}">${esc(h||'(blank)')}</label>`+(pending.map[i]==='BLOCK'?`<span class="drop">Dropped: patient info</span>`:`<select id="m${i}" data-i="${i}"><option value="">Ignore</option>${Object.entries(FIELDS).map(([k,v])=>`<option value="${k}"${pending.map[i]===k?' selected':''}>${v}</option>`).join('')}</select>`)).join('');
+ $('#mapper').hidden=false;go('imports')}
+function mapStatus(v){v=String(v||'').toLowerCase();
+ if(/reject|denied|deny/.test(v))return 'Denied';if(/partial/.test(v))return 'Partial';if(/paid|finalized|closed/.test(v))return 'Paid';
+ if(/accept/.test(v))return 'Accepted';if(/pend|process|review|adjud/.test(v))return 'Pending';if(/appeal/.test(v))return 'Appealed';
+ if(/submit|sent|created|ready/.test(v))return 'Submitted';return ''}
+function parseCodes(v){const adj=[],rarc=[];v=String(v||'').toUpperCase();
+ for(const m of v.matchAll(/\b(CO|PR|OA|PI|CR)[\s\-:]?([A-Z]?\d{1,3})\b/g))adj.push({g:m[1],code:m[2],amt:0,line:''});
+ for(const m of v.matchAll(/\b(MA\d{2,3}|M\d{1,3}|N\d{1,3})\b/g))rarc.push(m[1]);
+ return {adj,rarc}}
+function importMapped(){
+ const {rows,file}=pending;const map=[...document.querySelectorAll('#mapRows select')].reduce((o,s)=>{if(s.value)o[s.value]=+s.dataset.i;return o},{});
+ if(map.claim==null){toast('Pick which column is the claim #.');return}
+ snapshot();if(S.sample)dropSample();let n=0,nNew=0;
+ for(const r of rows.slice(1)){const g=f=>map[f]!=null?(r[map[f]]||'').trim():'';const k=key(g('claim'));if(!k)continue;
+  const old=S.claims[k];const c=old||{id:g('claim'),notes:'',history:[],expected:null,followUp:'',adj:[],rarc:[],billed:0,paid:0};
+  if(g('pcid'))c.pcid=g('pcid');if(g('payer'))c.payer=g('payer');if(g('dos'))c.dos=normDate(g('dos'))||c.dos;
+  if(map.billed!=null)c.billed=num(g('billed'));if(map.paid!=null)c.paid=num(g('paid'));
+  if(map.allowed!=null&&g('allowed'))c.allowedIn=num(g('allowed'));if(map.pr!=null&&g('pr'))c.pr=num(g('pr'));
+  if(g('check'))c.check=g('check');
+  if(g('codes')){const p=parseCodes(g('codes'));if(p.adj.length&&!(c.adj||[]).some(a=>a.amt))c.adj=p.adj;c.rarc=[...new Set([...(c.rarc||[]),...p.rarc])]}
+  const st=mapStatus(g('status'));if(st)c.status=st;else if(!c.status)c.status=c.paid>0?'Paid':'Submitted';
+  if(c.status==='Denied'&&!c.adj.length)c.adj=[];
+  if(!c.followUp&&!['Paid','Patient resp','Closed'].includes(c.status))c.followUp=addDays(WORK.includes(c.status)?2:14);
+  c.history.push({t:today(),m:`Waystar import: ${c.status}${g('status')?' ('+g('status')+')':''}`});
+  calc(c);S.claims[k]=c;n++;if(!old)nNew++}
+ S.log.unshift({t:new Date().toLocaleString(),f:file,type:'Waystar export',r:`${n} claims (${nNew} new)`});
+ pending=null;$('#mapper').hidden=true;save();render();go('worklist');toast(`${n} claims imported from ${file}`)}
+
+async function readFile(f){
+ const name=f.name;const ext=name.split('.').pop().toLowerCase();
+ try{
+  if(ext==='xlsx'||ext==='xls'){const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});showMapper(parseCSV(X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])),name);return}
+  const t=await f.text();
+  if(/^\s*﻿?ISA/.test(t)||['835','edi','era','x12'].includes(ext)){if(S.sample)dropSample();merge835(parse835(t),name)}
+  else showMapper(parseCSV(t),name)
+ }catch(e){toast(name+': '+e.message)}}
+let xl=null;function loadXLSX(){return xl||(xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no(new Error('Could not load the Excel reader. Save the file as CSV and try again.'))};document.head.appendChild(s)}))}
+
+/* ---------- state ---------- */
+function snapshot(){undoSnap=JSON.stringify(S)}
+function save(){S.savedAt=Date.now();try{localStorage.setItem('ar-desk-v1',JSON.stringify(S))}catch(e){}dirtyCloud=true;$('#saveState').textContent=cloud?'Saved in this browser. Not yet saved to the page.':'Saved in this browser.'}
+function load(){let a=null,b=null;try{a=JSON.parse($('#saved').textContent)}catch(e){}try{b=JSON.parse(localStorage.getItem('ar-desk-v1'))}catch(e){}
+ const best=[a,b].filter(x=>x&&x.claims).sort((x,y)=>(y.savedAt||0)-(x.savedAt||0))[0];
+ if(best&&(Object.keys(best.claims).length||best.log?.length))S=Object.assign({claims:{},log:[]},best);else loadSample();
+ Object.values(S.claims).forEach(calc)}
+function loadSample(){S={claims:{},log:[],savedAt:0,sample:true};merge835Quiet(parse835(SAMPLE));
+ const c={id:'WC10295',payer:'SAMPLE HEALTH PLAN',dos:addDays(-34),billed:450,paid:0,status:'Accepted',adj:[],rarc:[],notes:'',expected:null,followUp:addDays(-1),history:[{t:today(),m:'Added as a sample'}]};S.claims.WC10295=calc(c);
+ if(S.claims.WC10244)S.claims.WC10244.followUp=today();if(S.claims.WC10252)S.claims.WC10252.expected=310*0.62}
+function merge835Quiet(list){for(const r of list){const c={...r,rarc:[...new Set(r.rarc)],notes:'',expected:null,followUp:WORK.includes(r.status)?addDays(2):'',history:[{t:today(),m:`835 ${r.check}: ${r.status}`}]};S.claims[key(r.id)]=calc(c)}}
+function dropSample(){S={claims:{},log:[],savedAt:0,sample:false}}
+const SAMPLE='ISA*00*          *00*          *ZZ*SAMPLEPAYER    *ZZ*SAMPLECLINIC   *261201*1200*^*00501*000000001*0*P*:~GS*HP*SAMPLEPAYER*SAMPLECLINIC*20261201*1200*1*X*005010X221A1~ST*835*0001~BPR*I*542.05*C*ACH*CCP*01*999999999*DA*123456*1512345678**01*999988880*DA*98765*20261201~TRN*1*EFT8834210*1512345678~N1*PR*SAMPLE HEALTH PLAN~N1*PE*SAMPLE WOUND CLINIC*XX*1234567893~LX*1~CLP*WC10231*1*425*212.40*30*12*PAY0001~DTM*232*20261103~SVC*HC:97597*425*212.40~CAS*CO*45*182.60~CAS*PR*2*30~AMT*B6*242.40~CLP*WC10244*4*680*0*0*12*PAY0002~DTM*232*20261105~SVC*HC:15275*680*0~CAS*CO*197*680~CLP*WC10252*1*310*96.55*0*12*PAY0003~DTM*232*20261107~SVC*HC:11042*210*96.55~CAS*CO*45*113.45~SVC*HC:99213:25*100*0~CAS*CO*97*100~LQ*HE*M15~CLP*WC10260*1*190*0*150*12*PAY0004~DTM*232*20261110~SVC*HC:99213*190*0~CAS*PR*1*150~CAS*CO*45*40~CLP*WC10271*4*520*0*0*12*PAY0005~MOA***N115~DTM*232*20261020~SVC*HC:97605*520*0~CAS*CO*50*520~CLP*WC10288*1*365*233.10*0*12*PAY0006~DTM*232*20261112~SVC*HC:29581*365*233.10~CAS*CO*45*127.13*1*253*4.77~SE*40*0001~GE*1*1~IEA*1*000000001~';
+
+/* ---------- render ---------- */
+function render(){
+ const cs=Object.values(S.claims);
+ const open=cs.reduce((s,c)=>s+openBal(c),0),paid=cs.reduce((s,c)=>s+(c.paid||0),0);
+ const work=cs.filter(c=>WORK.includes(c.status)),risk=work.reduce((s,c)=>s+c.risk,0);
+ const due=cs.filter(c=>c.followUp&&c.followUp<=today()&&!['Paid','Closed','Patient resp'].includes(c.status)).length;
+ $('#kOpen').textContent=usd(open);$('#kPaid').textContent=usd(paid);$('#kRisk').textContent=usd(risk);$('#kDue').textContent=due;
+ const den=work.filter(c=>c.status==='Denied'||c.status==='Partial');
+ $('#finding').textContent=!cs.length?'Load a remit to start working claims':den.length?`${den.length} denied or short-paid claim${den.length>1?'s':''} worth ${usd(den.reduce((s,c)=>s+c.risk,0))} to work`+(due?`, ${due} due today`:''):due?`${due} follow-up${due>1?'s':''} due today`:'All claims are posted. Nothing to chase right now.';
+ $('#sampleNote').hidden=!S.sample;
+ const counts={All:cs.length,Due:due};STATUSES.forEach(s=>counts[s]=cs.filter(c=>c.status===s).length);
+ $('#chips').innerHTML=['All','Due',...STATUSES].filter(s=>s==='All'||counts[s]).map(s=>`<button class="chip${filter===s?' on':''}" data-f="${esc(s)}">${esc(s)} ${counts[s]}</button>`).join('');
+ const q=$('#q').value.trim().toLowerCase();
+ let rows=cs.filter(c=>filter==='All'||(filter==='Due'?c.followUp&&c.followUp<=today()&&!['Paid','Closed','Patient resp'].includes(c.status):c.status===filter))
+  .filter(c=>!q||[c.id,c.pcid,c.payer,c.status,codesOf(c).join(' '),c.check,c.notes].join(' ').toLowerCase().includes(q));
+ const so=$('#sort').value;
+ rows.sort(so==='risk'?(a,b)=>openBal(b)-openBal(a):so==='dos'?(a,b)=>(a.dos||'9').localeCompare(b.dos||'9'):so==='claim'?(a,b)=>a.id.localeCompare(b.id):(a,b)=>(a.followUp||'9999').localeCompare(b.followUp||'9999'));
+ $('#list').innerHTML=rows.map(c=>`<tr data-id="${esc(key(c.id))}" tabindex="0"><td><b>${esc(c.id)}</b></td><td>${esc(c.payer)}</td><td style="white-space:nowrap">${esc(fmtD(c.dos))}</td><td class="num">${usd(c.billed)}</td><td class="num">${usd(c.paid)}</td><td class="num">${openBal(c)?usd(openBal(c)):''}</td><td><span class="pill ${esc(c.status.split(' ')[0])}">${esc(c.status)}</span></td><td>${esc(codesOf(c).join(', '))}</td><td class="${c.followUp&&c.followUp<=today()&&!['Paid','Closed'].includes(c.status)?'due':''}" style="white-space:nowrap">${esc(fmtD(c.followUp))}</td></tr>`).join('');
+ $('#listEmpty').hidden=!!rows.length;
+ renderRecon(cs);renderLog()}
+function renderRecon(cs){
+ const by={};for(const c of cs){const p=c.payer||'(no payer)';const b=by[p]||(by[p]={n:0,billed:0,allowed:0,paid:0,pr:0,con:0,risk:0});b.n++;b.billed+=c.billed||0;b.allowed+=c.allowed||0;b.paid+=c.paid||0;b.pr+=c.prAmt||0;b.con+=c.contract||0;b.risk+=WORK.includes(c.status)?c.risk:0}
+ const tot={n:0,billed:0,allowed:0,paid:0,pr:0,con:0,risk:0};Object.values(by).forEach(b=>Object.keys(tot).forEach(k=>tot[k]+=b[k]));
+ const row=(p,b,strong)=>`<tr${strong?' style="font-weight:600"':''}><td>${esc(p)}</td><td class="num">${b.n}</td><td class="num">${usd(b.billed)}</td><td class="num">${usd(b.allowed)}</td><td class="num">${usd(b.paid)}</td><td class="num">${usd(b.pr)}</td><td class="num">${usd(b.con)}</td><td class="num" style="color:var(--orgink)">${usd(b.risk)}</td></tr>`;
+ $('#byPayer').innerHTML=Object.entries(by).sort((a,b)=>b[1].billed-a[1].billed).map(([p,b])=>row(p,b)).join('')+(cs.length?row('Total',tot,1):'<tr><td colspan="8" class="mut">No claims yet.</td></tr>');
+ const bk=[['0–30 days',0,30],['31–60 days',31,60],['61–90 days',61,90],['91–120 days',91,120],['120+ days',121,1e9]].map(([l,a,b])=>({l,v:cs.filter(c=>{const d=daysSince(c.dos);return d!=null&&d>=a&&d<=b}).reduce((s,c)=>s+openBal(c),0),old:a>60}));
+ const mx=Math.max(1,...bk.map(b=>b.v));
+ $('#aging').innerHTML=bk.map(b=>`<div class="agerow"><span>${b.l}</span><div class="track"><i class="${b.old?'old':''}" style="width:${(b.v/mx*100).toFixed(1)}%"></i></div><span class="num">${usd(b.v)}</span></div>`).join('');
+ const un=cs.filter(c=>c.expected>0&&(c.paid||0)<c.expected-0.005);
+ $('#under').innerHTML=un.map(c=>`<tr data-id="${esc(key(c.id))}" style="cursor:pointer"><td><b>${esc(c.id)}</b></td><td>${esc(c.payer)}</td><td class="num">${usd(c.expected)}</td><td class="num">${usd(c.paid)}</td><td class="num" style="color:var(--orgink)">${usd(c.expected-c.paid)}</td></tr>`).join('');
+ $('#underEmpty').hidden=!!un.length}
+function renderLog(){$('#log').innerHTML=S.log.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.f)}</td><td>${esc(l.type)}</td><td>${esc(l.r)}</td></tr>`).join('');$('#logEmpty').hidden=!!S.log.length}
+function renderCodes(){const q=$('#cq').value.trim().toLowerCase();const m=(...a)=>!q||a.join(' ').toLowerCase().includes(q);
+ $('#groups').innerHTML=Object.entries(GROUPS).filter(([k,v])=>m(k,v)).map(([k,v])=>`<div class="code"><b>${k}</b><p>${esc(v)}</p></div>`).join('');
+ $('#carcs').innerHTML=Object.entries(CARC).filter(([k,v])=>m(k,v[0],v[1])).map(([k,v])=>`<div class="code"><b>${k}</b><div><p><strong>${esc(v[0])}</strong>${v[2]?'<span class="tag">expected, post it</span>':''}</p><p class="step">${esc(v[1])}</p></div></div>`).join('')||'<p class="mut">No match.</p>';
+ $('#rarcs').innerHTML=Object.entries(RARC).filter(([k,v])=>m(k,v)).map(([k,v])=>`<div class="code"><b>${k}</b><p>${esc(v)}</p></div>`).join('')||'<p class="mut">No match.</p>'}
+
+/* ---------- claim detail ---------- */
+function openClaim(k,isNew){
+ const c=isNew?{id:'',payer:'',dos:'',billed:0,paid:0,status:'Submitted',adj:[],rarc:[],notes:'',expected:null,followUp:addDays(14),history:[]}:S.claims[k];if(!c)return;current={k,isNew};
+ const adjRows=(c.adj||[]).map(a=>{const d=CARC[a.code];return `<tr><td style="white-space:nowrap"><b>${esc(a.g)}-${esc(a.code)}</b>${a.line?`<div class="mut" style="font-size:13px">${esc(a.line)}</div>`:''}</td><td>${esc(d?d[0]:'See the X12 CARC list')}<div class="mut" style="font-size:13px">${esc(isExpected(a)?'Expected adjustment.':d?d[1]:'')}</div></td><td class="num">${a.amt?usd(a.amt):''}</td></tr>`}).join('');
+ const rarcs=(c.rarc||[]).map(r=>`<li><b>${esc(r)}</b> ${esc(RARC[r]||'See the X12 RARC list.')}</li>`).join('');
+ $('#dlg').innerHTML=`
+ <div style="display:flex;justify-content:space-between;gap:12px;align-items:start"><div><h3 id="dTitle">${isNew?'Add claim':'Claim '+esc(c.id)}</h3><div class="mut" style="font-size:15px">${isNew?'Enter the claim number from Waystar. No patient names.':esc([c.payer,c.pcid&&'Payer #'+c.pcid,c.check&&'EFT/check '+c.check,c.payDate&&'paid '+fmtD(c.payDate)].filter(Boolean).join(' · '))}</div></div><button id="dClose" aria-label="Close">Close</button></div>
+ ${isNew?`<div class="fields"><label>Claim #<input id="nId"></label><label>Payer<input id="nPayer"></label><label>Date of service<input id="nDos" type="date"></label><label>Billed<input id="nBilled" inputmode="decimal"></label><label>Paid<input id="nPaid" inputmode="decimal" value="0"></label></div>`:
+ `<div class="money"><div><b>${usd(c.billed)}</b><span>Billed</span></div><div><b>${usd(c.allowed)}</b><span>Allowed</span></div><div><b>${usd(c.paid)}</b><span>Paid</span></div><div><b>${usd(c.prAmt)}</b><span>Patient resp</span></div></div>`}
+ <div class="fields">
+  <label>Status<select id="dStatus">${STATUSES.map(s=>`<option${s===c.status?' selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Follow-up<input id="dFu" type="date" value="${esc(c.followUp||'')}"></label>
+  <label>Expected payment<input id="dExp" inputmode="decimal" placeholder="from fee schedule" value="${c.expected!=null?esc((+c.expected).toFixed(2)):''}"></label>
+ </div>
+ ${!isNew&&c.expected>0?`<p style="margin:-4px 0 12px;font-size:15px" class="${c.paid<c.expected-0.005?'due':''}">${c.paid<c.expected-0.005?'Underpaid by '+usd(c.expected-c.paid):'Paid at or above expected.'}</p>`:''}
+ ${adjRows?`<table class="adj"><thead><tr><th>Code</th><th>What it means / next step</th><th class="num">Amount</th></tr></thead><tbody>${adjRows}</tbody></table>`:''}
+ ${rarcs?`<ul style="font-size:15px;padding-left:18px">${rarcs}</ul>`:''}
+ ${c.lines?.length?`<p class="mut" style="font-size:13px">Lines: ${esc(c.lines.map(l=>`${l.code} billed ${usd(l.charge)}, paid ${usd(l.paid)}`).join(' · '))}</p>`:''}
+ <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut);margin-top:12px">Notes<textarea id="dNotes" rows="3">${esc(c.notes)}</textarea></label>
+ ${isNew?'':`<div class="tpl"><button data-t="call">Call note</button><button data-t="appeal">Appeal draft</button><button data-t="rebill">Corrected claim note</button><button data-t="patient">Patient balance note</button></div><textarea id="tplOut" hidden aria-label="Draft text"></textarea><div class="tpl" id="tplBar" hidden><button id="tplCopy">Copy text</button><button id="tplNote">Add to notes</button></div>
+ <details><summary class="mut" style="font-size:13px;cursor:pointer">History (${c.history.length})</summary><ul class="hist">${c.history.slice().reverse().map(h=>`<li>${esc(fmtD(h.t))}: ${esc(h.m)}</li>`).join('')}</ul></details>`}
+ <div class="bar" style="margin:18px 0 0"><button class="pri" id="dSave">${isNew?'Add claim':'Save'}</button>${isNew?'':'<button id="dDel">Delete claim</button>'}</div>`;
+ $('#ov').classList.add('on');(isNew?$('#nId'):$('#dStatus')).focus()}
+function closeClaim(){$('#ov').classList.remove('on');current=null}
+function saveClaim(){
+ const {k,isNew}=current;snapshot();let c;
+ if(isNew){const id=$('#nId').value.trim();if(!id){toast('Enter a claim #');return}
+  c=S.claims[key(id)]||{id,adj:[],rarc:[],notes:'',history:[]};Object.assign(c,{payer:$('#nPayer').value.trim(),dos:$('#nDos').value,billed:num($('#nBilled').value),paid:num($('#nPaid').value)});c.history.push({t:today(),m:'Added by hand'})}
+ else c=S.claims[k];
+ const st=$('#dStatus').value;if(!isNew&&st!==c.status)c.history.push({t:today(),m:`Status ${c.status} → ${st}`});
+ c.status=st;c.followUp=$('#dFu').value;const e=$('#dExp').value.trim();c.expected=e?num(e):null;c.notes=$('#dNotes').value;
+ S.claims[key(c.id)]=calc(c);closeClaim();save();render()}
+function draft(t,c){
+ const codes=(c.adj||[]).filter(a=>!isExpected(a)).map(a=>`${a.g}-${a.code} ${CARC[a.code]?CARC[a.code][0]:''}${a.amt?' ('+usd(a.amt)+')':''}`);
+ const rem=(c.rarc||[]).map(r=>`${r} ${RARC[r]||''}`);const next=(c.adj||[]).filter(a=>!isExpected(a)&&CARC[a.code]).map(a=>CARC[a.code][1]);
+ const head=`Claim #: ${c.id}${c.pcid?'   Payer claim #: '+c.pcid:''}\nPayer: ${c.payer||'____'}   DOS: ${fmtD(c.dos)||'____'}\nBilled: ${usd(c.billed)}   Paid: ${usd(c.paid)}`;
+ if(t==='call')return `${today()} Called ${c.payer||'payer'} re claim ${c.id}, DOS ${fmtD(c.dos)}.\nRep: ____   Call ref #: ____\nStatus per rep: ${c.status}${codes.length?'\nDenial: '+codes.join('; '):''}\nRep advised: ____\nNext step: ${next[0]||'____'}\nFollow-up: ${fmtD(c.followUp)||'____'}`;
+ if(t==='appeal')return `RE: Request for reconsideration\n${head}\nDenial: ${codes.join('; ')||'____'}${rem.length?'\nRemarks: '+rem.join('; '):''}\n\nPatient name / member ID: ____ (add from Waystar; not stored here)\n\nWe request reconsideration of this claim. ____ [why the service should be paid: medical necessity, auth on file, modifier/documentation supports separate service].\n\nEnclosed: wound care progress notes with measurements and photos, plan of care${(c.adj||[]).some(a=>['197','15','198'].includes(a.code))?', authorization approval':''}${(c.adj||[]).some(a=>['50','167','151'].includes(a.code))?', applicable LCD criteria met':''}.\n\nContact: ____  Phone: ____`;
+ if(t==='rebill')return `Corrected claim (frequency code 7) replacing payer claim # ${c.pcid||'____'}.\nOriginal claim #: ${c.id}, DOS ${fmtD(c.dos)}.\nReason for correction: ${codes[0]||'____'}\nChange made: ____\nSubmitted via Waystar on ${today()}.`;
+ return `Patient balance for claim ${c.id}, DOS ${fmtD(c.dos)}: ${usd(c.prAmt)}.\n${(c.adj||[]).filter(a=>a.g==='PR').map(a=>`${CARC[a.code]?CARC[a.code][0]:'PR-'+a.code}: ${usd(a.amt)}`).join('\n')||'____'}\nTransfer to patient responsibility on ${today()}.`}
+
+/* ---------- export / cloud ---------- */
+function toCSV(){const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const h=['Claim #','Payer claim #','Payer','DOS','Billed','Allowed','Paid','Patient resp','Contractual','At risk','Expected','Variance','Status','Codes','Follow-up','Check/EFT','Paid date','Notes'];
+ return [h,...Object.values(S.claims).map(c=>[c.id,c.pcid,c.payer,c.dos,c.billed,c.allowed,c.paid,c.prAmt,c.contract,openBal(c),c.expected??'',c.expected!=null?(c.paid-c.expected).toFixed(2):'',c.status,codesOf(c).join(' '),c.followUp,c.check,c.payDate,c.notes].map(v=>typeof v==='number'?v.toFixed(2):v))].map(r=>r.map(q).join(',')).join('\n')}
+let dl=null,cloud=null;
+(async()=>{try{dl=await claude.use('downloads')}catch(e){}try{cloud=await claude.use('artifact')}catch(e){}$('#bCloud').hidden=!cloud})();
+async function cloudSave(){if(!cloud)return;const html=SRC.replace(/(<script type="application\/json" id="saved" data-own="">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+JSON.stringify(S).replace(/</g,'\\u003c')+b);
+ try{await cloud.publish(html);dirtyCloud=false;$('#saveState').textContent='Saved to the page.'}catch(e){toast(e&&e.code==='conflict'?'Someone else saved first; reloading.':'Could not save to the page: '+(e&&e.message||e))}}
+
+function toast(m,undo){$('#tMsg').textContent=m;$('#tUndo').hidden=!undoSnap||undo===false;$('#toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+function go(v){if(!['worklist','reconcile','codes','imports'].includes(v))v='worklist';view=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}
+
+/* ---------- events ---------- */
+$('#b835').onclick=()=>$('#f835').click();$('#bCsv').onclick=()=>$('#fCsv').click();$('#bAdd').onclick=()=>openClaim(null,true);
+$('#f835').onchange=e=>{[...e.target.files].forEach(readFile);e.target.value=''};$('#fCsv').onchange=e=>{[...e.target.files].forEach(readFile);e.target.value=''};
+$('#q').oninput=render;$('#sort').onchange=render;$('#cq').oninput=renderCodes;
+$('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}};
+const rowOpen=e=>{const r=e.target.closest('tr[data-id]');if(r)openClaim(r.dataset.id)};
+$('#list').onclick=rowOpen;$('#under').onclick=rowOpen;$('#list').onkeydown=e=>{if(e.key==='Enter')rowOpen(e)};
+$('#ov').onclick=e=>{if(e.target.id==='ov')closeClaim()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current)closeClaim()});
+$('#dlg').onclick=e=>{const id=e.target.id;
+ if(id==='dClose')closeClaim();else if(id==='dSave')saveClaim();
+ else if(id==='dDel'){snapshot();delete S.claims[current.k];closeClaim();save();render();toast('Claim deleted')}
+ else if(e.target.dataset.t){const o=$('#tplOut');o.value=draft(e.target.dataset.t,S.claims[current.k]);o.hidden=false;$('#tplBar').hidden=false;o.focus()}
+ else if(id==='tplCopy'){navigator.clipboard.writeText($('#tplOut').value).then(()=>toast('Copied',false),()=>{$('#tplOut').select();toast('Select all and copy manually',false)})}
+ else if(id==='tplNote'){const n=$('#dNotes');n.value=(n.value?n.value+'\n\n':'')+$('#tplOut').value}};
+$('#mapGo').onclick=importMapped;$('#mapCancel').onclick=()=>{pending=null;$('#mapper').hidden=true};
+$('#tUndo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save();render();$('#toast').classList.remove('on')}};
+$('#clearSample').onclick=()=>{snapshot();dropSample();save();render();toast('Sample claims cleared')};
+$('#bClear').onclick=()=>{snapshot();S={claims:{},log:S.log,savedAt:0,sample:false};save();render();toast('All claims cleared')};
+$('#bCopy').onclick=()=>navigator.clipboard.writeText(toCSV()).then(()=>toast('CSV copied: paste into Excel',false),()=>toast('Copy was blocked by the browser',false));
+$('#bExport').onclick=async()=>{if(!dl){$('#bCopy').click();return}try{await dl.save({filename:`ar-worklist-${today()}.csv`,data:toCSV()})}catch(e){toast('Download was not saved',false)}};
+$('#bCloud').onclick=cloudSave;
+let dc=0;addEventListener('dragenter',e=>{e.preventDefault();dc++;$('#dropzone').classList.add('on')});
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('#dropzone').classList.remove('on')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dc=0;$('#dropzone').classList.remove('on');[...(e.dataTransfer?.files||[])].forEach(readFile)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+load();renderCodes();render();go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>

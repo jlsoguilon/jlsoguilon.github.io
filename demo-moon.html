@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Seventh Moon</title>
+<meta name="claude:search" content="A turn-based strategy game set in a night archipelago from Philippine myth. The Bakunawa sea serpent studies the player's habits and shows its theories about them; the player hides drum crews, lights lantern bait and spreads whispers to fool it and win back six swallowed moons. Painted teal sea map with a red serpent, glowing moons and stilt-house islands. Also: bluffing game, mind game, adaptive AI enemy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+/* Night sea teal, bone moonlight, serpent vermilion, lantern straw. One palette in both themes. */
+:root{color-scheme:dark;--sea:#07393d;--deep:#042528;--panel:#0b2f31;--lift:#134347;--line:#2a6062;--ink:#f6f0dd;--dim:#a9c6bf;--red:#ff5a3c;--straw:#ffd98a;--disp:Chonburi,Georgia,serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--disp);font-weight:400;line-height:1.1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--straw);outline-offset:2px}button:disabled{cursor:default;opacity:.45}
+.btn{min-height:44px;padding:8px 14px;background:var(--lift);border:1px solid var(--line);border-radius:6px;font-weight:700;text-align:left}
+.btn:hover:not(:disabled){background:#1b5559}.btn.main{background:var(--red);border-color:var(--red);color:#2a0801;font-weight:800;text-align:center}.btn.main:hover:not(:disabled){background:#ff765c}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 390px}
+#map{position:relative;grid-row:1/3;overflow:hidden;background:var(--sea)}canvas{position:absolute;inset:0;width:100%;height:100%}
+#tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}#tools .btn{padding:6px 12px;background:#042528cc}
+.isl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-radius:50%}
+.isl span{white-space:nowrap;font-weight:800;font-size:16px;text-shadow:0 1px 3px #021a1c,0 0 8px #021a1c;line-height:1.1}
+.isl i{font-style:normal;font-size:14px;font-weight:700;background:#042528d9;border-radius:9px;padding:1px 8px;margin-top:2px;white-space:nowrap}
+.isl i.hi{background:var(--red);color:#2a0801}
+#shout{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:100%;padding:14px 16px;background:#042528c7;text-align:center;font:clamp(26px,5vw,50px)/1.05 var(--disp);text-shadow:0 3px 18px #021a1c,0 0 4px #021a1c;opacity:0;transition:opacity .3s;pointer-events:none}
+#shout.on{opacity:1}#shout small{display:block;font:700 18px/1.3 "Alegreya Sans",sans-serif;margin-top:8px}
+#side{background:var(--panel);overflow-y:auto;overscroll-behavior:contain}
+#side section{padding:14px 18px;border-bottom:1px solid var(--line)}#side h2{font-size:21px;margin-bottom:8px}
+#foot{background:var(--panel);padding:10px 18px 12px;display:flex;gap:8px;border-top:1px solid var(--line)}#dusk{flex:1;font-size:19px}
+@media(max-width:760px){#app{grid-template:min(47%,430px) minmax(0,1fr) auto/minmax(0,1fr)}#map{grid-row:1}#foot{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}.isl span{font-size:14px}.isl i{font-size:13px;padding:0 6px}#side section{padding:12px 16px}#tools{left:8px;right:8px;justify-content:space-between;pointer-events:none}#tools .btn{pointer-events:auto;font-size:14px;padding:4px 10px}}
+.stats{display:grid;grid-template-columns:auto auto 1fr;gap:4px 20px;align-items:end}.stats b{display:block;font:400 25px/1.1 var(--disp)}.stats span{color:var(--dim);font-size:15px}
+.bar{height:9px;background:#042528;border-radius:5px;overflow:hidden}.bar u{display:block;height:100%;background:var(--red);transition:width .6s}
+.call{background:var(--straw);color:#2b1d02}.call .btn{background:#2b1d02;color:var(--straw);border:0;width:100%;margin-top:8px}.call .btn:hover:not(:disabled){background:#4a3408}.call .btn small{display:block;font-weight:500;font-size:15px;color:#f3e3bd}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.acts .btn{line-height:1.15;font-size:16px}.acts small{display:block;font-weight:500;color:var(--dim);font-size:14px;margin-top:2px}.acts .on{background:var(--ink);color:#0b2f31}.acts .on small{color:#335}
+.dim{color:var(--dim)}.th{margin-top:9px}.th p{display:flex;justify-content:space-between;gap:10px;line-height:1.2;margin-bottom:4px}.th em{font-style:normal;font-weight:800;white-space:nowrap}.up{color:var(--red)}.down{color:#8fe0c4}
+.th.hot p{font-weight:800}#news p+p{margin-top:6px}
+</style>
+<div id="app">
+ <div id="map"><canvas id="cv" aria-hidden="true"></canvas><div id="isls"></div><div id="shout" role="status"></div>
+  <div id="tools"><button class="btn" id="snd">Sound on</button><button class="btn" id="help">Rules</button></div></div>
+ <div id="side">
+  <section class="stats" id="stats"></section>
+  <section class="call" id="call" hidden></section>
+  <section id="news"></section>
+  <section id="card"></section>
+  <section id="mind"></section>
+ </div>
+ <div id="foot"><button class="btn" id="undo">Undo</button><button class="btn main" id="dusk">Let night fall</button></div>
+</div>
+<style>
+#over{position:fixed;inset:0;background:#021a1ce0;display:grid;place-items:center;padding:16px;overflow-y:auto;z-index:5}
+#box{width:min(620px,100%);background:var(--ink);color:#0b2f31;border-radius:10px;padding:clamp(20px,4vw,34px);margin:auto}
+#box h1{font-size:clamp(32px,7vw,48px);margin-bottom:12px}#box h3{font-size:20px;margin:16px 0 3px}#box p+p{margin-top:9px}#box .btn{color:var(--ink)}#box .btn.main{color:#2a0801}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}.row small{display:block;font-weight:500;font-size:14px;line-height:1.2}
+.fig{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.fig b{display:block;font:400 30px/1 var(--disp);color:#b52a10}
+@media(max-width:460px){.row{grid-template-columns:1fr}.fig{grid-template-columns:1fr 1fr}}
+</style>
+<div id="over" hidden><div id="box" role="dialog" aria-modal="true"></div></div>
+<script id="engine">
+/* ---------- RULES (pure, no page access) ---------- */
+const ISL=[
+ {n:'Bulawan',x:.50,y:.50,t:'Market. Earns 1 extra oil each dawn.'},
+ {n:'Tambol',x:.17,y:.30,t:'War drums. Ambushes here choke it half again as hard.'},
+ {n:'Bituin',x:.45,y:.14,t:'Star beacon. Its lanterns smell twice as sweet to the serpent.'},
+ {n:'Kawayan',x:.80,y:.22,t:'Bamboo groves. Houses here cost 4 oil to rebuild, not 8.'},
+ {n:'Layag',x:.84,y:.62,t:'Boatbuilders. Crews leaving here sail any distance free.'},
+ {n:'Lihim',x:.54,y:.86,t:'Hidden cove. The serpent never notices a crew waiting here.'},
+ {n:'Uling',x:.17,y:.72,t:'Black stone. Starts with 5 houses.'}];
+const EDGE=[[0,1],[0,2],[0,4],[0,5],[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]];
+const DIST=ISL.map((_,a)=>{const d=ISL.map(()=>9);d[a]=0;for(let k=0;k<7;k++)for(const[p,q]of EDGE){d[p]=Math.min(d[p],d[q]+1);d[q]=Math.min(d[q],d[p]+1)}return d});
+const TH={
+ stay:['Your crews stay where they are','The Rooted'],
+ move:['You never guard the same place twice','The Restless'],
+ habit:['You have favourite islands','The Loyal'],
+ bright:['You guard whatever shines brightest','The Lamplighter'],
+ wound:['You rush to where I last struck','The Mourner'],
+ whisper:['Your whispers are true','The Honest Tongue'],
+ weak:['You shelter your weakest island','The Guardian'],
+ trap:['You wait where I feel safest','The Trickster']};
+const BL={
+ tide:['Moon of Tides','Crews sail 2 routes free instead of 1.'],
+ salt:['Moon of Salt','Gain 2 extra oil every dawn.'],
+ echo:['Moon of Echoes','A crew next door saves the houses: the bite only takes a lantern.'],
+ mask:['Moon of Masks','Each day you may set a straw crew for 1 oil. The serpent remembers it as real.'],
+ glass:['Moon of Glass','See the exact chance of a strike on every island.'],
+ mend:['Moon of Mending','Every third dawn, your most damaged island regains a house.'],
+ thunder:['Moon of Thunder','Every ambush chokes it 25% harder.'],
+ tongue:['Moon of Tongues','Whispers are free, and a lie costs half the trust.']};
+const DIFF={calm:{need:100,step:8,T:.75,eta:1,two:4,start:12,rage:18},true:{need:120,step:16,T:.8,eta:1.5,two:3,start:9,rage:14},cruel:{need:140,step:24,T:.85,eta:2,two:2,start:8,rage:11}};
+const NIGHTS=28,COST={lamp:4,house:8,crew:18,whisper:2,straw:1};
+const EV=[
+ {t:i=>`A wedding on ${i}. The families want every lantern lit tonight.`,o:[['Let them celebrate','+1 lantern, +3 oil',(s,k)=>{s.isl[k].l=Math.min(3,s.isl[k].l+1);s.oil+=3}],['Keep it dark','Lose 1 lantern there',(s,k)=>{s.isl[k].l=Math.max(0,s.isl[k].l-1)}]]},
+ {t:i=>`The oil keeper of ${i} has been skimming from the jars. He offers you a share to stay quiet.`,o:[['Take the share','+7 oil. The island loses a lantern',(s,k)=>{s.oil+=7;s.isl[k].l=Math.max(0,s.isl[k].l-1)}],['Expose him','−2 oil. The island gains a lantern',(s,k)=>{s.oil=Math.max(0,s.oil-2);s.isl[k].l=Math.min(3,s.isl[k].l+1)}]]},
+ {t:()=>`A blind diver says she can sing the serpent into doubt.`,o:[['Pay her 5 oil','Its strongest theory is shaken',s=>{s.oil-=5;const k=lead(s);s.w[k]*=.3;norm(s.w)},s=>s.oil>=5],['Send her home','Nothing changes',()=>{}]]},
+ {t:i=>`Refugees in broken boats ask to land on ${i}.`,o:[['Take them in','−4 oil, +1 house there',(s,k)=>{s.oil-=4;s.isl[k].h++},s=>s.oil>=4],['Turn them away','+2 oil from salvaged boats',s=>{s.oil+=2}]]},
+ {t:()=>`Someone has been talking. The serpent has heard how you plan.`,o:[['Hunt the informer','−4 oil. No harm done',s=>{s.oil-=4},s=>s.oil>=4],['Let it listen','Its strongest theory grows stronger',s=>{s.w[lead(s)]*=1.7;norm(s.w)}]]},
+ {t:i=>`A storm is rising over ${i}. The lanterns will not survive unless you cover them.`,o:[['Cover them','−2 oil',s=>{s.oil-=2},s=>s.oil>=2],['Let them drown','All lanterns there go out',(s,k)=>{s.isl[k].l=0}]]},
+ {t:()=>`A scale as wide as a door washes ashore. The smiths want it for a drum.`,o:[['Give it to the smiths','The serpent chokes a little: +20',s=>{s.throat+=20}],['Sell it','+5 oil',s=>{s.oil+=5}]]}];
+function rnd(s){s.rng=(s.rng+0x6D2B79F5)|0;let t=Math.imul(s.rng^s.rng>>>15,1|s.rng);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function norm(w){let t=0;for(const k in w)t+=w[k];for(const k in w)w[k]=w[k]/t}
+const has=(s,b)=>s.bless.includes(b),live=s=>ISL.map((_,i)=>i).filter(i=>s.isl[i].h>0);
+const lead=s=>Object.keys(s.w).sort((a,b)=>s.w[b]-s.w[a])[0];
+const need=s=>DIFF[s.diff].need+DIFF[s.diff].step*s.moons;
+const income=s=>s.isl.reduce((a,i)=>a+(i.h>0?i.l:0),0)+(s.isl[0].h>0?1:0)+(has(s,'salt')?2:0);
+function newGame(diff,seed){return{v:1,diff,rng:seed|0,night:1,oil:DIFF[diff].start,isl:ISL.map((_,i)=>({h:i==6?5:3,l:[2,1,1,1,1,0,0][i]})),crews:[{at:0,from:0},{at:4,from:4}],
+ w:{stay:.2,move:.12,habit:.14,bright:.2,wound:.18,whisper:.16},hist:[[0,4]],last:-1,whisper:-1,straw:-1,moons:0,throat:0,bless:[],pend:null,ev:null,used:[],over:null,delta:{},sum:{},news:[],st:{hit:0,bite:0,best:0,lie:0,truth:0}}}
+/* spread k crews over islands in proportion to v */
+function spread(s,v,k){const L=live(s),r=ISL.map(()=>0);k=Math.min(k,L.length);let open=L.slice(),left=k;for(let n=0;n<5&&open.length&&left>.01;n++){const t=open.reduce((a,i)=>a+v[i]+.001,0);let used=0;const nx=[];for(const i of open){const x=left*(v[i]+.001)/t;if(r[i]+x>=.94){used+=.94-r[i];r[i]=.94}else{r[i]+=x;used+=x;nx.push(i)}}left-=used;open=nx}return r}
+function guess(s,k){const v=ISL.map(()=>0),H=s.hist,p=H[H.length-1]||[];
+ if(k=='stay')p.forEach(i=>v[i]=1),v.forEach((x,i)=>v[i]=x||.06);
+ if(k=='move')v.forEach((_,i)=>v[i]=p.includes(i)?.05:1);
+ if(k=='habit'){H.slice(-9).reverse().forEach((o,n)=>o.forEach(i=>v[i]+=.8**n));v.forEach((x,i)=>v[i]=x+.12)}
+ if(k=='bright')v.forEach((_,i)=>v[i]=s.isl[i].l**2+.15);
+ if(k=='wound')v.forEach((_,i)=>v[i]=s.last<0?1:i==s.last?6:DIST[i][s.last]==1?.8:.4);
+ if(k=='whisper')v.forEach((_,i)=>v[i]=i==s.whisper?9:.6);
+ if(k=='weak')v.forEach((_,i)=>v[i]=1/Math.max(1,s.isl[i].h)**2);
+ if(k=='trap'){const o=odds(s,belief(s,true));v.forEach((_,i)=>v[i]=o[i]+.02)}
+ return spread(s,v,s.crews.length)}
+function belief(s,base){const r=ISL.map(()=>0);let t=0;for(const k in s.w){if(k=='trap'&&base||k=='whisper'&&s.whisper<0)continue;const g=guess(s,k);t+=s.w[k];g.forEach((x,i)=>r[i]+=x*s.w[k])}return r.map(x=>x/t)}
+function odds(s,p){const T=DIFF[s.diff].T,u=ISL.map((_,i)=>{const a=s.isl[i];return a.h>0?Math.exp((1.2+a.l*(i==2?2.2:1.1)+.15*a.h)*(1-1.25*p[i])/T):0}),t=u.reduce((a,b)=>a+b,0)||1;return u.map(x=>x/t)}
+const sail=(s,c,to)=>c.from==4?0:Math.max(0,DIST[c.from][to]-(has(s,'tide')?2:1));
+const price=(s,a,i)=>a=='house'&&i==3?4:a=='whisper'&&has(s,'tongue')?0:COST[a];
+const cap=i=>i==6?5:3;
+/* day actions; return true when done */
+function act(s,a,i,c){const I=s.isl[i];if(I.h<=0)return false;
+ if(a=='crew'){const C=s.crews[c];if(C.at==i||s.crews.some(x=>x.at==i))return false;const d=sail(s,C,i)-sail(s,C,C.at);if(d>s.oil)return false;s.oil-=d;C.at=i;return true}
+ if(a=='douse'){if(!I.l)return false;I.l--;return true}
+ if(a=='unwhisper'){s.oil+=price(s,'whisper');s.whisper=-1;return true}
+ const p=price(s,a,i);if(s.oil<p)return false;
+ if(a=='lamp'){if(I.l>=3)return false;I.l++}
+ if(a=='house'){if(I.h>=cap(i))return false;I.h++}
+ if(a=='recruit')return false;
+ if(a=='whisper'){if(s.whisper>=0)return false;s.whisper=i}
+ if(a=='straw'){if(!has(s,'mask')||s.straw>=0||s.crews.some(x=>x.at==i))return false;s.straw=i}
+ if(a=='crew+')return false;
+ s.oil-=p;return true}
+function recruit(s,i){if(s.oil<COST.crew||s.crews.length>=4||s.isl[i].h<=0||s.crews.some(c=>c.at==i))return false;s.oil-=COST.crew;s.crews.push({at:i,from:i});return true}
+function night(s){
+ const p=belief(s),o=odds(s,p),n=s.moons>=DIFF[s.diff].two?2:1,hits=[],real=s.crews.map(c=>c.at);let pool=o.slice();
+ for(let q=0;q<n;q++){const t=pool.reduce((a,b)=>a+b,0);if(t<=0)break;let r=rnd(s)*t,i=0;while(i<6&&(r-=pool[i])>0)i++;while(!pool[i])i=(i+1)%7;pool[i]=0;
+  const h={i,p:p[i],guard:real.includes(i),gain:0,moon:0};
+  if(h.guard){h.gain=Math.round(125*(1-p[i])**2*(i==1?1.5:1)*(has(s,'thunder')?1.25:1));s.throat+=h.gain;s.st.hit++;s.st.best=Math.max(s.st.best,Math.round(100-p[i]*100));
+   if(s.throat>=need(s)){s.throat-=need(s);s.moons++;h.moon=1;s.throat=Math.min(s.throat,need(s)-1)}}
+  else{const I=s.isl[i];h.echo=has(s,'echo')&&real.some(c=>DIST[c][i]==1);h.lamp=I.l>0;I.l=Math.max(0,I.l-1);h.took=h.echo?0:Math.min(I.h,s.night>=DIFF[s.diff].rage?2:1);I.h-=h.took;s.st.bite++;h.sunk=I.h<=0}
+  hits.push(h);if(s.moons>=6)break}
+ /* the serpent learns: each theory is scored on what it predicted */
+ const seen=real.filter(i=>i!=5||hits.some(h=>h.i==5));if(s.straw>=0)seen.push(s.straw);
+ const was={...s.w},eta=DIFF[s.diff].eta*(1+.06*s.moons),lied=s.whisper>=0&&!real.includes(s.whisper);
+ if(s.whisper>=0)s.st[lied?'lie':'truth']++;
+ if(seen.length)for(const k in s.w){if(k=='whisper'){if(s.whisper>=0)s.w[k]*=lied?(has(s,'tongue')?.62:.38):1.45;continue}
+  const save=s.isl;const g=guess(s,k);s.w[k]*=Math.exp(eta*(seen.reduce((a,i)=>a+g[i],0)/seen.length-s.crews.length/live(s).length))}
+ norm(s.w);for(const k in s.w)s.w[k]=Math.max(.03,s.w[k]);norm(s.w);
+ let grew=null;if(s.moons>=1&&!s.w.weak){s.w.weak=.12;grew='weak'}if(s.moons>=2&&!s.w.trap){s.w.trap=.2;grew='trap'}norm(s.w);
+ s.delta={};for(const k in s.w){s.delta[k]=s.w[k]-(was[k]||0);s.sum[k]=(s.sum[k]||0)+s.w[k]}
+ s.hist.push(seen);s.hist=s.hist.slice(-9);s.last=hits[hits.length-1].i;
+ const dead=7-live(s).length;s.over=s.moons>=6?'win':dead>=4?'drown':s.night>=NIGHTS?'dark':null;
+ const got=hits.filter(h=>h.moon).length;
+ if(!s.over){s.night++;s.oil+=income(s);s.whisper=s.straw=-1;
+  s.crews.forEach(c=>{if(s.isl[c.at].h<=0){c.at=live(s).filter(i=>!s.crews.some(x=>x!=c&&x.at==i)).sort((a,b)=>DIST[c.at][a]-DIST[c.at][b])[0]??live(s)[0]}c.from=c.at});
+  if(has(s,'mend')&&s.night%3==0){const m=live(s).filter(i=>s.isl[i].h<cap(i)).sort((a,b)=>s.isl[a].h-s.isl[b].h)[0];if(m!=null)s.isl[m].h++}
+  if(got){const left=Object.keys(BL).filter(b=>!has(s,b)),a=left.splice(rnd(s)*left.length|0,1)[0],b=left[rnd(s)*left.length|0];s.pend={o:[a,b],n:got}}
+  else if(s.night>3&&rnd(s)<.34){let av=EV.map((_,i)=>i).filter(i=>!s.used.includes(i));if(!av.length){s.used=[];av=EV.map((_,i)=>i)}const e=av[rnd(s)*av.length|0],L=live(s);s.used.push(e);s.ev={e,k:L[rnd(s)*L.length|0]}}}
+ return{hits,grew,lied}}
+function takeBless(s,b){s.bless.push(b);s.pend=null}
+function takeEv(s,j){const o=EV[s.ev.e].o[j];if(o[3]&&!o[3](s))return false;o[2](s,s.ev.k);s.throat=Math.min(s.throat,need(s)-1);s.ev=null;return true}
+</script>
+<script>
+{
+/* ---------- STATE ---------- */
+const $=i=>document.getElementById(i),KEY='seventh-moon-1',calmMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let S=null,sel=0,undo=[],busy=false,sound=true,seenHelp=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const pct=x=>Math.round(x*100)+'%',wait=ms=>new Promise(r=>setTimeout(r,calmMotion?ms*.6:ms));
+/* ---------- SOUND ---------- */
+let ac;
+function boom(f=70,t=0,v=.6,len=.5){if(!sound||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.frequency.setValueAtTime(f*2,n);o.frequency.exponentialRampToValueAtTime(f,n+.08);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+len)}
+function gong(f=196,t=0,v=.16){[1,1.48,2.09,2.74].forEach((m,i)=>{if(!sound||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type='triangle';o.frequency.value=f*m;g.gain.setValueAtTime(v/(i+1),n);g.gain.exponentialRampToValueAtTime(.0006,n+2.4-i*.4);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+2.5)})}
+addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}},true);
+/* ---------- PAINTING ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0,U=1,spr=[],glow,waves=[];
+const P=i=>({x:W*ISL[i].x,y:H*.17+(H*.80)*(ISL[i].y*.94)});
+const R=()=>56*U;
+function sr(n){let a=n*9301+49297;return()=>(a=(a*9301+49297)%233280)/233280}
+function blob(g,r,seed,f=1){const q=sr(seed),n=11,pt=[];for(let i=0;i<n;i++){const a=i/n*6.283,k=r*(.82+q()*.34);pt.push([Math.cos(a)*k*1.18,Math.sin(a)*k*.8*f])}g.beginPath();for(let i=0;i<n;i++){const a=pt[i],b=pt[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];i?0:g.moveTo((pt[n-1][0]+a[0])/2,(pt[n-1][1]+a[1])/2);g.quadraticCurveTo(a[0],a[1],m[0],m[1])}g.closePath()}
+function palm(g,x,y,h,lean){g.strokeStyle='#5b4630';g.lineWidth=h*.09;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+lean*.2,y-h*.6,x+lean,y-h);g.stroke();for(let i=0;i<6;i++){const a=-2.9+i*.55;g.strokeStyle=i<3?'#1c5c45':'#3f8a5b';g.lineWidth=h*.13;g.beginPath();g.moveTo(x+lean,y-h);g.quadraticCurveTo(x+lean+Math.cos(a)*h*.35,y-h+Math.sin(a)*h*.4,x+lean+Math.cos(a)*h*.55,y-h+Math.sin(a)*h*.18+h*.12);g.stroke()}}
+function paint(i,dead){const c=document.createElement('canvas'),r=R(),d=Math.min(2,devicePixelRatio||1),z=r*3.4;c.width=c.height=z*d;const g=c.getContext('2d');g.scale(d,d);g.translate(z/2,z/2);
+ g.fillStyle='#0e5a5b';blob(g,r*1.28,i+3);g.fill();g.fillStyle='#1b7a75';blob(g,r*1.1,i+3);g.fill();
+ if(dead){g.fillStyle='#0a3a3d';for(let k=0;k<5;k++){const q=sr(i*7+k),x=(q()-.5)*r*1.4,y=(q()-.5)*r*.8;g.beginPath();g.moveTo(x-r*.16,y);g.lineTo(x-r*.02,y-r*.3);g.lineTo(x+r*.17,y);g.fill()}return c}
+ g.save();g.translate(0,r*.07);g.fillStyle='#8e7a55';blob(g,r*.95,i+3);g.fill();g.restore();
+ g.fillStyle=i==6?'#8c8b80':'#e6cf97';blob(g,r*.94,i+3);g.fill();
+ g.save();g.translate(0,-r*.08);g.fillStyle=i==6?'#2f4443':'#2c6b4b';blob(g,r*.73,i+3);g.fill();g.clip();g.fillStyle=i==6?'#4a605c':'#4a9361';g.beginPath();g.ellipse(-r*.3,-r*.3,r*.62,r*.32,-.2,0,7);g.fill();g.restore();
+ /* hill per island */
+ const hill=(x,y,w,h,a,b)=>{g.fillStyle=a;g.beginPath();g.moveTo(x-w,y);g.quadraticCurveTo(x-w*.35,y-h*1.1,x,y-h);g.quadraticCurveTo(x+w*.5,y-h*.9,x+w,y);g.fill();g.fillStyle=b;g.beginPath();g.moveTo(x-w,y);g.quadraticCurveTo(x-w*.35,y-h*1.1,x,y-h);g.quadraticCurveTo(x-w*.1,y-h*.4,x-w*.25,y);g.fill()};
+ if(i==6)hill(0,-r*.1,r*.55,r*.75,'#1d3030','#5b716c');else if(i==1)hill(-r*.1,-r*.12,r*.5,r*.5,'#1f5240','#5aa06a');else if(i==5){hill(-r*.35,-r*.1,r*.35,r*.55,'#1f4b45','#4d8a78');hill(r*.35,-r*.1,r*.35,r*.6,'#1f4b45','#4d8a78')}else if(i==4)hill(r*.1,-r*.18,r*.42,r*.32,'#1f5240','#5aa06a');
+ if(i==2){g.fillStyle='#cfc6ab';g.fillRect(-r*.08,-r*.95,r*.16,r*.8);g.fillStyle='#8f8a78';g.fillRect(r*.01,-r*.95,r*.07,r*.8);g.fillStyle='#b52a10';g.beginPath();g.moveTo(-r*.17,-r*.92);g.lineTo(0,-r*1.18);g.lineTo(r*.17,-r*.92);g.fill()}
+ if(i==3)for(let k=0;k<9;k++){const x=-r*.5+k*r*.12;g.strokeStyle=k%2?'#7fb463':'#4f8a48';g.lineWidth=r*.045;g.beginPath();g.moveTo(x,-r*.08);g.quadraticCurveTo(x,-r*.5,x+(k%3-1)*r*.12,-r*.75-(k%4)*r*.05);g.stroke()}
+ const q=sr(i+20);for(let k=0;k<(i==6?1:3);k++)palm(g,(k%2?1:-1)*r*(.5+q()*.25),-r*(.05+q()*.15),r*(.42+q()*.15),r*(q()-.5)*.35);
+ return c}
+function size(){const b=$('map').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=b.width;H=b.height;if(!W||!H)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);U=Math.max(.5,Math.min(1.25,W/760,H/620));spr=ISL.map((_,i)=>[paint(i,0),paint(i,1)]);
+ glow=document.createElement('canvas');glow.width=glow.height=128;const g=glow.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,226,150,.9)');q.addColorStop(.25,'rgba(255,190,90,.38)');q.addColorStop(1,'rgba(255,170,70,0)');g.fillStyle=q;g.fillRect(0,0,128,128);
+ const w=sr(5);waves=[...Array(Math.round(W*H/7000))].map(()=>[w()*W,w()*H,8+w()*22,w()*6]);if(!body.length)for(let i=0;i<54;i++)body.push({x:W*.6+i*4,y:H*.4});place()}
+/* serpent: a chain that follows its head */
+let body=[],aim=null,surf=0,surfTo=0,fx=[],moonsShown=0,shake=0,tw=0;
+function slot(k){const r=Math.min(20,W*.026);return{x:W/2+(k-3)*r*3.1,y:18+r+Math.abs(k-3)*r*.22,r}}
+function moon(x,y,r,a=1){cx.globalAlpha=a;cx.fillStyle='rgba(246,240,221,.16)';cx.beginPath();cx.arc(x,y,r*1.7,0,7);cx.fill();cx.fillStyle='#f6f0dd';cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();cx.fillStyle='#d5cfb8';for(const[u,v,w]of[[-.3,-.2,.24],[.3,.25,.3],[.25,-.45,.13]]){cx.beginPath();cx.arc(x+u*r,y+v*r,w*r,0,7);cx.fill()}cx.globalAlpha=1}
+function house(x,y,k){cx.strokeStyle='#4b3820';cx.lineWidth=1.6*k;for(const u of[-5,0,5]){cx.beginPath();cx.moveTo(x+u*k,y);cx.lineTo(x+u*k,y+6*k);cx.stroke()}cx.fillStyle='#a77a43';cx.fillRect(x-7*k,y-6*k,14*k,7*k);cx.fillStyle='#6e4c25';cx.fillRect(x+1*k,y-6*k,6*k,7*k);cx.fillStyle='#ffd98a';cx.fillRect(x-4*k,y-4*k,3.4*k,3.4*k);cx.fillStyle='#d9b878';cx.beginPath();cx.moveTo(x-10*k,y-5*k);cx.lineTo(x-2*k,y-14*k);cx.lineTo(x+4*k,y-14*k);cx.lineTo(x+10*k,y-5*k);cx.fill();cx.fillStyle='#94753f';cx.beginPath();cx.moveTo(x+1*k,y-5*k);cx.lineTo(x+4*k,y-14*k);cx.lineTo(x+10*k,y-5*k);cx.fill()}
+function boat(x,y,k,ghost){cx.save();cx.translate(x,y+Math.sin(tw*1.7+x)*1.2);cx.scale(k,k);cx.strokeStyle='#e6cf97';cx.lineWidth=2;for(const u of[-9,9]){cx.beginPath();cx.moveTo(u,-2);cx.quadraticCurveTo(u,8,u,10);cx.stroke()}cx.beginPath();cx.moveTo(-19,11);cx.quadraticCurveTo(0,14,19,11);cx.stroke();
+ cx.fillStyle=ghost?'#a08d58':'#f6f0dd';cx.beginPath();cx.moveTo(-24,-5);cx.quadraticCurveTo(0,1,24,-5);cx.quadraticCurveTo(14,8,0,8);cx.quadraticCurveTo(-14,8,-24,-5);cx.fill();cx.fillStyle=ghost?'#7a6a3d':'#ff5a3c';cx.fillRect(-17,0,34,2.4);
+ cx.fillStyle=ghost?'#7a6a3d':'#7a1f0e';cx.fillRect(-7,-14,14,14);cx.fillStyle=ghost?'#c9b679':'#ffd98a';cx.beginPath();cx.ellipse(0,-14,7.5,3.4,0,0,7);cx.fill();cx.restore()}
+function serpent(){const n=body.length,k=U*(1+surf*.25),wd=i=>{const t=i/n;return k*(t<.08?15:19*Math.sin(Math.min(1,.55+t)*2.0)*Math.pow(1-t,.55)+1)};
+ const ang=i=>{const a=body[Math.max(0,i-1)],b=body[Math.min(n-1,i+1)];return Math.atan2(a.y-b.y,a.x-b.x)};
+ const shape=(o,f)=>{cx.beginPath();for(let i=0;i<n;i++){const a=ang(i)+1.571,w=wd(i)*f;cx.lineTo(body[i].x+Math.cos(a)*w+o,body[i].y+Math.sin(a)*w+o)}for(let i=n-1;i>=0;i--){const a=ang(i)-1.571,w=wd(i)*f;cx.lineTo(body[i].x+Math.cos(a)*w+o,body[i].y+Math.sin(a)*w+o)}cx.closePath()};
+ cx.globalAlpha=.25+surf*.15;cx.fillStyle='#021a1c';shape(9*k,1.05);cx.fill();
+ cx.globalAlpha=.5+surf*.5;cx.fillStyle='#7d1c12';
+ for(let i=5;i<n-5;i+=3){const a=ang(i),w=wd(i);for(const s of[1,-1]){const x=body[i].x+Math.cos(a+1.571*s)*w*.8,y=body[i].y+Math.sin(a+1.571*s)*w*.8;cx.beginPath();cx.moveTo(x+Math.cos(a)*w*.5,y+Math.sin(a)*w*.5);cx.lineTo(x+Math.cos(a+2.3*s)*w*.95,y+Math.sin(a+2.3*s)*w*.95);cx.lineTo(x-Math.cos(a)*w*.4,y-Math.sin(a)*w*.4);cx.fill()}}
+ cx.fillStyle='#b5301b';shape(0,1);cx.fill();cx.fillStyle='#ff5a3c';shape(-2.5*k,.55);cx.fill();
+ cx.strokeStyle='#7d1c12';cx.lineWidth=1.6*k;for(let i=4;i<n-3;i+=2){const a=ang(i),w=wd(i)*.8;cx.beginPath();cx.moveTo(body[i].x+Math.cos(a+1.571)*w,body[i].y+Math.sin(a+1.571)*w);cx.quadraticCurveTo(body[i].x-Math.cos(a)*w*.7,body[i].y-Math.sin(a)*w*.7,body[i].x+Math.cos(a-1.571)*w,body[i].y+Math.sin(a-1.571)*w);cx.stroke()}
+ /* swallowed moons glow in the belly */
+ for(let m=0;m<6-moonsShown;m++){const b=body[9+m*5],pu=.85+.15*Math.sin(tw*2+m);moon(b.x,b.y,9*k,(.6+surf*.35)*pu)}
+ /* head */
+ const h=body[0],a=ang(0);cx.globalAlpha=.65+surf*.35;cx.save();cx.translate(h.x,h.y);cx.rotate(a);cx.scale(k*1.25,k*1.25);
+ cx.fillStyle='#7d1c12';for(const s of[1,-1]){cx.beginPath();cx.moveTo(-4,s*9);cx.quadraticCurveTo(-20,s*16,-32,s*28);cx.quadraticCurveTo(-24,s*10,-14,s*6);cx.fill()}
+ const j=surf*7;cx.fillStyle='#4a0d06';cx.beginPath();cx.ellipse(14,0,16,8+j*.6,0,0,7);cx.fill();
+ for(const s of[1,-1]){cx.fillStyle=s<0?'#ff5a3c':'#b5301b';cx.beginPath();cx.moveTo(-14,0);cx.quadraticCurveTo(-10,s*17,8,s*(14+j*.5));cx.quadraticCurveTo(24,s*(11+j),36,s*(3+j));cx.quadraticCurveTo(20,s*(2+j*.5),-14,0);cx.fill();cx.fillStyle='#f6f0dd';for(const u of[16,23,30]){cx.beginPath();cx.moveTo(u,s*(5+j*.7));cx.lineTo(u+3,s*(j*.2));cx.lineTo(u+5,s*(4+j*.8));cx.fill()}cx.fillStyle='#ffd98a';cx.beginPath();cx.ellipse(4,s*8.5,4.4,3,0,0,7);cx.fill();cx.fillStyle='#2a0801';cx.beginPath();cx.ellipse(5,s*8.5,1.2,2.8,0,0,7);cx.fill()}
+ cx.strokeStyle='#ffd98a';cx.lineWidth=1.8;for(const s of[1,-1]){cx.beginPath();cx.moveTo(30,s*(6+j*.7));cx.quadraticCurveTo(38,s*24,14,s*(32+Math.sin(tw*2)*4));cx.stroke()}
+ cx.restore();cx.globalAlpha=1}
+let lt=0;
+function frame(t){requestAnimationFrame(frame);if(!W||!S)return;const dt=Math.min(.05,(t-lt)/1000||.016);lt=t;tw+=calmMotion?dt*.15:dt;surf+=(surfTo-surf)*Math.min(1,dt*5);shake*=.9;
+ cx.save();if(shake>.5&&!calmMotion)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0f5a5c');g.addColorStop(.4,'#07393d');g.addColorStop(1,'#042528');cx.fillStyle=g;cx.fillRect(-9,-9,W+18,H+18);
+ cx.fillStyle='#f6f0dd';for(let i=0;i<26;i++){const y=50+i*i*.55*U+i*8*U;if(y>H)break;cx.globalAlpha=.13*(1-i/26);const w=(24+Math.sin(tw*1.3+i*1.7)*12+i*4)*U;cx.fillRect(W/2-w/2+Math.sin(tw+i)*5,y,w,2.5*U)}
+ cx.strokeStyle='#8fd0c4';cx.lineWidth=1.3;for(const[x,y,l,p]of waves){cx.globalAlpha=.1+.09*Math.sin(tw+p);cx.beginPath();cx.moveTo(x,y);cx.quadraticCurveTo(x+l/2,y-4,x+l,y);cx.stroke()}cx.globalAlpha=1;
+ cx.setLineDash([3,9]);cx.strokeStyle='#a9c6bf66';cx.lineWidth=2;for(const[a,b]of EDGE){const p=P(a),q=P(b);cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y);cx.stroke()}cx.setLineDash([]);
+ /* move serpent */
+ const hd=body[0],to=aim||{x:W*(.5+.40*Math.sin(tw*.21+1)),y:H*(.55+.33*Math.sin(tw*.33))},dx=to.x-hd.x,dy=to.y-hd.y,d=Math.hypot(dx,dy)||1,sp=Math.min(d,(aim?Math.max(330,d*2.4):calmMotion?14:62)*U*dt);hd.x+=dx/d*sp-(aim?0:dy/d*Math.sin(tw*2.4)*sp*.7);hd.y+=dy/d*sp+(aim?0:dx/d*Math.sin(tw*2.4)*sp*.7);
+ const gap=7.2*U;for(let i=1;i<body.length;i++){const a=body[i-1],b=body[i],q=Math.hypot(b.x-a.x,b.y-a.y)||1;if(q>gap){b.x=a.x+(b.x-a.x)/q*gap;b.y=a.y+(b.y-a.y)/q*gap}}
+ if(surf<.3)serpent();const r=R();
+ ISL.forEach((_,i)=>{const p=P(i),I=S.isl[i],dead=I.h<=0,z=r*3.4;if(i==sel&&!busy){cx.strokeStyle='#f6f0dd';cx.lineWidth=2.5;cx.setLineDash([10,7]);cx.lineDashOffset=-tw*12;cx.beginPath();cx.ellipse(p.x,p.y,r*1.62,r*1.16,0,0,7);cx.stroke();cx.setLineDash([])}
+  cx.drawImage(spr[i][dead?1:0],p.x-z/2,p.y-z/2,z,z);if(dead)return;const k=U*1.02;
+  [[-.42,.1],[.06,.2],[.5,.08],[-.18,-.12],[.3,-.12]].slice(0,I.h).forEach(([u,v])=>house(p.x+u*r,p.y+v*r,k));
+  [[-.72,.22],[.3,.42],[.8,.2]].slice(0,I.l).forEach(([u,v],m)=>{const x=p.x+u*r,y=p.y+v*r-12*k,f=r*(1.15+.08*Math.sin(tw*5+m*2+i));cx.strokeStyle='#4b3820';cx.lineWidth=2*k;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x,y+14*k);cx.stroke();cx.globalCompositeOperation='lighter';cx.drawImage(glow,x-f,y-f,f*2,f*2);cx.globalCompositeOperation='source-over';cx.fillStyle='#ffe9b8';cx.beginPath();cx.arc(x,y,4.6*k,0,7);cx.fill()});
+  if(S.whisper==i){cx.strokeStyle='#f6f0dd';cx.lineWidth=2;for(let q=0;q<3;q++){const e=(tw*.6+q/3)%1;cx.globalAlpha=(1-e)*.8;cx.beginPath();cx.arc(p.x,p.y-r*.75,r*(.15+e*.6),3.6,5.8);cx.stroke()}cx.globalAlpha=1}});
+ S.crews.forEach((c,n)=>{c.vx??=P(c.at).x;c.vy??=P(c.at).y;const p=P(c.at);const e=Math.min(1,dt*5);c.vx+=(p.x-c.vx)*e;c.vy+=(p.y-c.vy)*e;boat(c.vx-r*.95,c.vy+r*.52,1.05*U)});
+ if(S.straw>=0){const p=P(S.straw);boat(p.x-r*.95,p.y+r*.52,1.05*U,1)}
+ if(surf>=.3)serpent();
+ fx=fx.filter(f=>{f.t+=dt;const e=f.t/f.d;if(e>=1){f.end&&f.end();return false}if(e<0)return true;if(f.k=='ring'){cx.globalAlpha=1-e;cx.strokeStyle=f.c;cx.lineWidth=7*(1-e)*U;cx.beginPath();cx.ellipse(f.x,f.y,e*f.r,e*f.r*.72,0,0,7);cx.stroke()}else if(f.k=='bit'){cx.globalAlpha=1-e;cx.fillStyle=f.c;cx.beginPath();cx.arc(f.x+f.vx*f.t,f.y+f.vy*f.t+190*f.t*f.t,f.r*(1-e*.5),0,7);cx.fill()}else{const s=slot(f.s),q=e*e*(3-2*e);moon(f.x+(s.x-f.x)*q,f.y+(s.y-f.y)*q-Math.sin(q*3.14)*H*.12,s.r*(.6+Math.sin(q*3.14)*1.6+q*.4))}cx.globalAlpha=1;return true});
+ for(let k=0;k<7;k++){const s=slot(k),on=k==3||[2,4,1,5,0,6].indexOf(k)<moonsShown&&!fx.some(f=>f.k=='moon'&&f.s==k);if(on)moon(s.x,s.y,s.r);else{cx.fillStyle='#04252899';cx.strokeStyle='#a9c6bf88';cx.lineWidth=1.5;cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();cx.stroke()}}
+ cx.restore()}
+function burst(i,c,n,big){const p=P(i);for(let k=0;k<n;k++){const a=Math.random()*6.28,v=(60+Math.random()*150)*U;fx.push({k:'bit',x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120*U,r:(2+Math.random()*(big?6:4))*U,c,t:0,d:.7+Math.random()*.7})}}
+const ring=(i,c,r,t=0)=>{const p=P(i);fx.push({k:'ring',x:p.x,y:p.y,c,r:r*U,t:-t,d:.9})};
+/* ---------- PANELS ---------- */
+$('isls').innerHTML=ISL.map((a,i)=>`<button class="isl" data-i="${i}"><span>${a.n}</span><i></i></button>`).join('');
+function place(){const r=R();document.querySelectorAll('.isl').forEach((b,i)=>{const p=P(i);b.style.cssText=`left:${p.x}px;top:${p.y+r*.32}px;width:${Math.max(48,r*2.5)}px;height:${Math.max(48,r*2.5)}px`})}
+const scent=o=>o<.1?'faint':o<.2?'rising':o<.34?'strong':'overwhelming';
+const chip=(a,label,sub,dis,on)=>`<button class="btn ${on?'on':''}" data-a="${a}" ${dis?'disabled':''}>${label}<small>${sub}</small></button>`;
+function draw(){if(!S)return;const p=belief(S),o=odds(S,p),stop=S.pend||S.ev;
+ document.querySelectorAll('.isl').forEach((b,i)=>{const d=S.isl[i].h<=0,e=b.lastChild;e.hidden=d;e.textContent=has(S,'glass')?`Expects ${pct(p[i])}, strikes ${pct(o[i])}`:`Expects ${pct(p[i])}`;e.className=p[i]>=.5?'hi':'';b.style.opacity=d?.6:1;b.setAttribute('aria-label',d?`${ISL[i].n}, drowned`:`${ISL[i].n}: ${S.isl[i].h} houses, ${S.isl[i].l} lanterns, serpent expects drums ${pct(p[i])}`)});
+ const lost=7-live(S).length,nd=need(S);
+ $('stats').innerHTML=`<div><b>${S.night}/${NIGHTS}</b><span>Night</span></div><div><b>${S.oil}</b><span>Oil, +${income(S)} at dawn</span></div><div><b>${lost}/4</b><span>Islands drowned</span></div><div style="grid-column:1/4;margin-top:6px"><div class="bar"><u style="width:${Math.min(100,S.throat/nd*100)}%"></u></div><span>Choke ${S.throat} of ${nd} to free moon ${S.moons+1} of 6</span><p style="margin-top:6px">It believes: <b>“${TH[lead(S)][0]}”</b></p></div>`;
+ const C=$('call');C.hidden=!stop;if(S.pend)C.innerHTML=`<h2>A moon returns. Choose its gift</h2>`+S.pend.o.map(b=>`<button class="btn" data-b="${b}">${BL[b][0]}<small>${BL[b][1]}</small></button>`).join('');
+ else if(S.ev){const e=EV[S.ev.e];C.innerHTML=`<h2>News at dawn</h2><p>${e.t(ISL[S.ev.k].n)}</p>`+e.o.map((x,j)=>`<button class="btn" data-e="${j}" ${x[3]&&!x[3](S)?'disabled':''}>${x[0]}<small>${x[1]}</small></button>`).join('')}
+ $('news').innerHTML=S.news.map(x=>`<p>${x}</p>`).join('');
+ const i=sel,I=S.isl[i],here=S.crews.findIndex(c=>c.at==i);
+ $('card').innerHTML=`<h2>${ISL[i].n}</h2>`+(I.h<=0?`<p class="dim">Drowned. Nothing left but reef.</p>`:`<p class="dim">${ISL[i].t}</p><p style="margin-top:6px"><b>${I.h}</b> house${I.h==1?'':'s'}, <b>${I.l}</b> lantern${I.l==1?'':'s'}. The serpent's hunger here is <b>${scent(o[i])}</b>.</p><div class="acts">`+
+  S.crews.map((c,n)=>{if(c.at==i)return chip('none',`Crew ${n+1} waits here`,'Drums ready',true,true);const d=sail(S,c,i)-sail(S,c,c.at);return chip('crew:'+n,`Send crew ${n+1}`,`From ${ISL[c.at].n}, ${d>0?d+' oil':d<0?'refunds '+-d:'free'}`,here>=0||d>S.oil||S.straw==i)}).join('')+
+  chip('lamp','Light a lantern',I.l>=3?'Already full':'4 oil. +1 a night, more bait',I.l>=3||S.oil<COST.lamp)+chip('douse','Douse a lantern','Free. Less bait',!I.l)+
+  chip('house','Rebuild a house',I.h>=cap(i)?'None missing':price(S,'house',i)+' oil',I.h>=cap(i)||S.oil<price(S,'house',i))+
+  (S.whisper==i?chip('unwhisper','Take back the whisper','“Drums wait here tonight”',false,true):chip('whisper','Whisper a crew is here',S.whisper>=0?'One whisper a day':`${price(S,'whisper')||'Free'}${price(S,'whisper')?' oil':''}. True or a lie`,S.whisper>=0||S.oil<price(S,'whisper')))+
+  (S.crews.length<4?chip('recruit','Raise a new crew',COST.crew+' oil',S.oil<COST.crew||here>=0||S.straw==i):'')+(has(S,'mask')?chip('straw',S.straw==i?'Straw crew stands here':'Set a straw crew','1 oil',S.straw>=0||here>=0||S.oil<1,S.straw==i):'')+`</div>`);
+ const ks=Object.keys(S.w).sort((a,b)=>S.w[b]-S.w[a]);
+ $('mind').innerHTML=`<h2>What it believes about you</h2><p class="dim">Theories that predict your crews grow. Wrong ones fade.</p>`+ks.map((k,n)=>{const d=Math.round((S.delta[k]||0)*100);return`<div class="th ${n?'':'hot'}"><p><span>“${TH[k][0]}”</span><em>${pct(S.w[k])}${d?` <span class="${d>0?'up':'down'}">${d>0?'+':'−'}${Math.abs(d)}</span>`:''}</em></p><div class="bar"><u style="width:${S.w[k]*100}%"></u></div></div>`}).join('');
+ $('undo').disabled=busy||!undo.length;$('dusk').disabled=busy||!!stop;$('dusk').textContent=busy?'The sea is moving':stop?'Answer the news first':'Let night fall'}
+function snap(){return JSON.stringify(S,(k,v)=>k=='vx'||k=='vy'?undefined:v)}
+$('isls').onclick=e=>{const b=e.target.closest('.isl');if(!b||busy)return;sel=+b.dataset.i;draw();if(innerWidth<=760){const s=$('side');s.scrollTo({top:$('card').offsetTop-s.offsetTop,behavior:calmMotion?'auto':'smooth'})}};
+$('card').onclick=e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||busy)return;const[a,n]=b.dataset.a.split(':'),was=snap();if(a=='none')return;if(a=='recruit'?recruit(S,sel):act(S,a,sel,+n)){undo.push(was);boom(a=='crew'?90:150,0,.25,.2);save();draw()}};
+$('call').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||busy)return;if(b.dataset.b)takeBless(S,b.dataset.b);else if(!takeEv(S,+b.dataset.e))return;undo=[];gong(262,0,.1);save();draw()};
+$('undo').onclick=()=>{if(busy||!undo.length)return;const old=S.crews;S=JSON.parse(undo.pop());S.crews.forEach((c,i)=>{if(old[i]){c.vx=old[i].vx;c.vy=old[i].vy}});save();draw()};
+async function shout(a,b,ms){$('shout').innerHTML=`${a}<small>${b||''}</small>`;$('shout').classList.add('on');await wait(ms);$('shout').classList.remove('on')}
+$('dusk').onclick=async()=>{if(busy||S.pend||S.ev)return;busy=true;undo=[];const next=JSON.parse(snap()),r=night(next),ids=next;draw();
+ /* save the outcome first, so a reload cannot replay the night */
+ const news=[],N=i=>ISL[i].n;
+ for(const h of r.hits)news.push(h.guard?`<b>It struck ${N(h.i)} and your drums were waiting.</b> It was only ${pct(h.p)} sure you'd be there, so it choked for ${h.gain}.`:h.sunk?`<b>${N(h.i)} has drowned.</b>`:`<b>It fed on ${N(h.i)}.</b> ${h.echo?'Echoing drums saved the houses'+(h.lamp?', but a lantern went out.':'.'):(h.took>1?'Two houses':'One house')+(h.lamp?' gone, and a lantern with it.':' gone.')}`);
+ if(r.lied)news.push('It heard your whisper and found no drums. It trusts you less.');
+ if(r.grew=='weak')news.push('The serpent has grown wiser: it now watches whether you protect the weak.');
+ if(r.grew=='trap')news.push('<b>The serpent has realised you set traps.</b> It now suspects the places that feel safest.');
+ if(S.moons<DIFF[S.diff].two&&next.moons>=DIFF[S.diff].two&&!next.over)news.push('<b>It is desperate. From now on it strikes twice a night.</b>');
+ if(S.night+1==DIFF[S.diff].rage&&!next.over)news.push('<b>Its hunger has doubled.</b> Every bite now takes two houses.');
+ if(!r.hits.some(h=>h.guard)){news.push('Find what it believes about you, then do something else.')}
+ next.news=news;try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){}
+ try{boom(50,0,.4,1);for(const h of r.hits){aim=P(h.i);surfTo=.15;await wait(1050);surfTo=1;await wait(420);
+  if(h.guard){for(let k=0;k<6;k++)boom(62+k%2*22,k*.11,.7,.4);gong(196);[0,.2,.4].forEach(t=>ring(h.i,'#ffd98a',260,t));burst(h.i,'#ffd98a',26);shake=16;if(h.moon){const p=P(h.i),k=[2,4,1,5,0,6][S.moons];S.moons++;moonsShown++;fx.push({k:'moon',s:k,x:p.x,y:p.y,t:0,d:1.9});gong(392,.5,.2);gong(523,.9,.15)}
+   await shout(h.moon?'It spits out a moon!':'Ambush!',`It was ${pct(h.p)} sure. Choke +${h.gain}`,h.moon?2200:1500)}
+  else{boom(38,0,.9,1.2);burst(h.i,'#ff5a3c',18,1);burst(h.i,'#8fd0c4',22,1);ring(h.i,'#8fd0c4',190);shake=22;S.isl[h.i]={...next.isl[h.i]};await shout(h.sunk?`${N(h.i)} drowns`:`${N(h.i)} is bitten`,h.guard?'':'No drums were waiting',1400)}
+  surfTo=0;await wait(200)}}finally{aim=null;surfTo=0;next.crews.forEach((c,i)=>{c.vx=S.crews[i]?.vx;c.vy=S.crews[i]?.vy});S=next;moonsShown=S.moons;busy=false;
+ if(S.isl[sel].h<=0)sel=live(S)[0]??0;save();draw();$('side').scrollTop=0;if(S.over)setTimeout(ending,500)}};
+/* ---------- OVERLAYS ---------- */
+const open=h=>{$('box').innerHTML=h;$('over').hidden=false;$('over').scrollTop=0;$('box').querySelector('button')?.focus({preventScroll:true})},shut=()=>$('over').hidden=true;
+const rows=`<div class="row"><button class="btn" data-new="calm">Calm<small>It learns slowly</small></button><button class="btn main" data-new="true">True<small>The intended hunt</small></button><button class="btn" data-new="cruel">Cruel<small>It learns fast, bites twice early</small></button></div>`;
+const how=`<h3>Read its mind</h3><p>Each island shows how strongly the serpent expects your drums there. It hunts bright islands where it expects nobody.</p><h3>Be where it is sure you are not</h3><p>If it strikes an island with a crew, it chokes. The less it expected you, the harder it chokes, so a true surprise is worth several small ones. Fill the choke bar to free a moon.</p><h3>Teach it a lie</h3><p>It tests theories about you every night. Repeat a habit until it believes, then break it. Lanterns earn oil and act as bait. Whispers tell it where a crew waits: be honest a few times, then lie.</p><h3>Win and lose</h3><p>Free six moons within 28 nights. Lose if four islands drown. Later in the hunt its bites take two houses, so do not wait. It decides its strike without ever seeing where your crews are tonight.</p>`;
+function intro(){open(`<h1>The Seventh Moon</h1><p>There were seven moons. The Bakunawa swallowed six, and it is coming for the last.</p><p>You cannot outfight it. But it is studying you, and anything that studies you can be fooled.</p>${rows}${how}`)}
+function ending(){const t=Object.keys(S.sum).sort((a,b)=>S.sum[b]-S.sum[a]),win=S.over=='win',n=Object.values(S.sum).reduce((a,b)=>a+b,0);
+ open(`<h1>${win?'Seven moons rise':S.over=='drown'?'The sea keeps them':'The last moon goes out'}</h1><p>${win?`On night ${S.night} the serpent gave up its sixth moon and fled into deep water.`:S.over=='drown'?`Four islands drowned by night ${S.night}. You had freed ${S.moons} of 6 moons.`:`Twenty-eight nights have passed. You freed ${S.moons} of 6 moons, and it came for the seventh.`}</p>
+ <div class="fig"><div><b>${S.st.hit}</b>ambushes</div><div><b>${S.st.bite}</b>times bitten</div><div><b>${S.st.best}%</b>best surprise</div><div><b>${S.st.lie}</b>lies whispered</div></div>
+ <h3>It will remember you as ${TH[t[0]][1]}</h3><p>All game long, the theory it held most firmly was “${TH[t[0]][0]}”, at ${pct(S.sum[t[0]]/n)} on average. ${win?'You let it think so.':`Next came “${TH[t[1]][0]}”. Next time, make both of them wrong.`}</p><h3>Hunt again</h3>${rows}`)}
+$('over').onclick=e=>{const b=e.target.closest('[data-new]');if(b){S=newGame(b.dataset.new,(Math.random()*2**31)|0);S.news=['<b>The first night.</b> Your crews are on Bulawan and Layag, and it expects them to stay. Tap an island to plan, then let night fall.'];sel=2;undo=[];moonsShown=0;shut();save();draw();gong(196,0,.12);$('side').scrollTop=0}else if(e.target.closest('[data-x]'))shut()};
+$('help').onclick=()=>{if(!busy)open(`<h1>How to play</h1>${how}<div class="row"><button class="btn main" data-x>Back to the hunt</button></div><h3>Or start over</h3>${rows}`)};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off'};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&$('box').querySelector('[data-x]'))shut()});
+/* ---------- START ---------- */
+function start(d){let old=d&&d.S;if(!old)try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ const ok=old&&old.v==1;S=ok?old:newGame('true',7);S.crews.forEach(c=>{delete c.vx;delete c.vy});moonsShown=S.moons;sel=live(S)[0]??0;const ro=new ResizeObserver(size);ro.observe($('map'));size();draw();requestAnimationFrame(frame);if(!ok)intro();else if(S.over)ending()}
+const hot=window.claude?.hot;try{hot?.snapshot?.(()=>({S:JSON.parse(snap())}))}catch(e){}
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script></body></html>
