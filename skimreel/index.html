@@ -117,7 +117,7 @@ a{color:var(--main)}
 <div class="hero" id="hero">
   <div class="band">
   <h1>Get the point without the whole video</h1>
-  <p>Give the AI a YouTube, TikTok or Facebook link, or any video or audio file. You get highlights and a timeline you can tap to jump to that moment.</p>
+  <p>Paste a YouTube, TikTok or Facebook link and it starts by itself. Video and audio files work too. You get highlights and a timeline you can tap to jump to that moment.</p>
   <form class="box key" id="keyBox" hidden>
     <h2>One-time setup: your free AI key</h2>
     <ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in.</li><li>Create an API key and copy it.</li><li>Paste it here.</li></ol>
@@ -146,7 +146,7 @@ a{color:var(--main)}
       <div class="strip" id="strip" hidden></div>
       <div class="legend" id="legend" hidden><span>Yellow marks are highlights</span><span id="len"></span></div>
       <p class="vt" id="title"></p>
-      <div class="row acts" id="acts" hidden><button class="btn" id="copy">Copy notes</button><button class="btn" id="save">Download notes</button><button class="btn" id="again">Start another</button></div>
+      <div class="row acts" id="acts" hidden><button class="btn" id="copy">Copy notes</button><button class="btn" id="save">Download notes</button><button class="btn" id="again">Start another</button><p class="fine" style="margin:0;width:100%">Next video? Paste its link anywhere on this page.</p></div>
     </div>
   </div>
   <div class="right">
@@ -378,21 +378,35 @@ async function openFB(url){const me=run;await loadFB();if(me!==run)return{};
   const id='fbv'+(++fbN),scr=$('screen');scr.classList.add('auto');
   scr.replaceChildren(el('div',{},el('div',{class:'fb-video',id,'data-href':url,'data-width':Math.max(220,Math.min(500,scr.clientWidth)),'data-show-text':'false','data-allowfullscreen':'true'})));
   return new Promise(ok=>{let done=false;const end=x=>{if(!done){done=true;clearTimeout(tm);FB.Event.unsubscribe('xfbml.ready',hear);ok(x)}},tm=setTimeout(()=>end({}),15000);
-    const hear=async m=>{if(m.type!=='video'||m.id!==id||me!==run)return;const v=m.instance,pl={seekTo:s=>v.seek(s),playVideo:()=>{v.unmute();v.setVolume(1);v.play()},pauseVideo:()=>v.pause(),getCurrentTime:()=>v.getCurrentPosition(),getDuration:()=>v.getDuration(),destroy(){}};
+    const hear=async m=>{if(m.type!=='video'||m.id!==id||me!==run)return;const v=m.instance,pl={seekTo:s=>v.seek(s),playVideo:()=>{v.unmute();v.setVolume(1);v.play()},pauseVideo:()=>v.pause(),playMuted:()=>{v.mute();v.play()},getCurrentTime:()=>v.getCurrentPosition(),getDuration:()=>v.getDuration(),destroy(){}};
       v.subscribe('finishedPlaying',()=>pl.onend?.());player=pl;for(let i=0;i<24;i++){const d=v.getDuration();if(d>0)return end({dur:d});await sleep(250)}end({})};
     FB.Event.subscribe('xfbml.ready',hear);FB.XFBML.parse(scr)})}
 
 const canCapture=()=>!!navigator.mediaDevices?.getDisplayMedia&&!!window.MediaRecorder&&!/Android|iPhone|iPad/i.test(navigator.userAgent);
+let share=null,recording=false,shareIdle;
+function releaseShare(){if(recording||!share)return;share.getTracks().forEach(t=>t.stop());share=null}
+async function getShare(){
+  if(share&&share.getTracks().every(t=>t.readyState==='live'))return share;share=null;
+  const st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:8},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});
+  if(!st.getAudioTracks().length){st.getTracks().forEach(t=>t.stop());throw Object.assign(new Error('noaudio'),{name:'NoAudio'})}
+  const vt=st.getVideoTracks()[0];if(window.CropTarget&&vt.cropTo)try{await vt.cropTo(await CropTarget.fromElement($('screen')))}catch{}
+  vt.addEventListener('ended',()=>{if(share===st)share=null});return share=st}
+const shareMsg=e=>e.name==='NoAudio'?'That would have no sound. Press Start again and keep "Also share tab audio" turned on.':e.name==='NotAllowedError'?'Chrome was not allowed to share this tab, so nothing was recorded. Press Start and choose Allow.':e.name==='InvalidStateError'?'Press Start to begin.':'This browser could not record the tab. Try Chrome or Edge on a PC, or upload the file.';
+// while the tab is shared its sound is muted for the viewer, so let go as soon as they want to watch
+addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.tagName==='IFRAME')releaseShare()},0));
+document.addEventListener('play',()=>releaseShare(),true);
 const upBtn=t=>el('button',{class:'btn',onclick:()=>$('file').click()},t);
 async function fromLink(l){
+  const ask1=l.kind!=='tab'&&canCapture()?getShare().then(()=>null,e=>e):null; // asked right away, while the paste still counts as the viewer's action
   openRes({link:l});const me=run,c=cur;stepList=['Open','Record','Upload','Analyze'];step(0);
-  if(l.kind!=='tab'){status(`Opening the ${NAMES[l.kind]} video…`);const x=await openLink(l);if(me!==run)return;c.dur=x.dur||0;c.title=x.title||'';$('title').textContent=c.title||NAMES[l.kind]+' video';status('')}
+  if(l.kind!=='tab'){status(ask1&&!share?`Opening the ${NAMES[l.kind]} video. Choose Allow in Chrome's pop-up.`:`Opening the ${NAMES[l.kind]} video…`);const x=await openLink(l);if(me!==run)return;c.dur=x.dur||0;c.title=x.title||'';$('title').textContent=c.title||NAMES[l.kind]+' video';status('')}
   else{$('title').textContent='Browser tab';$('screen').replaceChildren(el('p',{},'Your recording will appear here.'))}
-  panel()}
+  panel();
+  if(ask1){const e=await ask1;if(me!==run)return;if(!player)return releaseShare();if(e)show('resMsg',shareMsg(e));else record(false)}}
 function panel(){const l=cur.link,n=NAMES[l.kind],ok=!!player,p=el('section',{class:'panel'}),saves=l.kind==='tt'?'In TikTok, tap Share, then Save video. On a PC, right-click the video and choose Download video. Then upload it here. Some creators turn saving off.':'Record it with your phone\'s screen recorder, then upload the recording here.';
   if(!canCapture())p.append(el('h2',{},n?`Get the ${n} video to the AI`:'Use a PC for this'),el('p',{},n?`${n} doesn't let websites take a video from its link, and phone browsers can't record a page. `+saves:'Capturing a tab needs Chrome or Edge on a PC. On a phone, upload the video file instead.'),upBtn('Upload the video'));
-  else if(ok)p.append(el('h2',{},'Ready for the AI to watch'),el('p',{},`${n} doesn't let websites take the video file, so SkimReel plays it here and records it for the AI.${cur.dur?` This takes about ${fmt(cur.dur+1)}, the length of the video.`:''} When Chrome asks, choose Allow${l.kind==='fb'?', then press play on the video':''}. Keep this tab in view until it finishes.`),el('button',{class:'btn go',onclick:()=>record(false)},'Start'),
-      ...(l.kind==='tt'?[el('h3',{},'Faster way'),el('p',{},saves),upBtn('Upload the video')]:[]));
+  else if(ok)p.append(el('h2',{},'Ready for the AI to watch'),el('p',{},`${n} doesn't let websites take the video file, so SkimReel plays it here and records it for the AI.${cur.dur?` This takes about ${fmt(cur.dur+1)}, the length of the video.`:''} It starts once you choose Allow in Chrome's pop-up. Keep this tab in view until it finishes.`),el('button',{class:'btn go',onclick:()=>record(false)},'Start'),
+      ...(l.kind==='fb'?[el('h3',{},'Skip the click next time'),el('p',{},'In Chrome, click the icon left of this page\'s address, open Site settings, and set Sound to Allow. Then Facebook videos can start by themselves.')]:[]),...(l.kind==='tt'?[el('h3',{},'Faster way'),el('p',{},saves),upBtn('Upload the video')]:[]));
   else{const sp=['1','1.5','2'].map((v,i)=>el('label',{},el('input',{type:'radio',name:'speed',value:v,...(i?{}:{checked:''})}),el('span',{},v+'×')));
     p.append(el('h2',{},n?`This ${n} video can't play here`:'Capture a video from another tab'),el('p',{},`${n?'It may be private, removed or blocked from other sites. If you can watch it yourself, capture it from its own tab. ':''}Open the video in a separate window and pause it at the start. Press Capture, pick that tab, keep "Also share tab audio" on, then play the video. Come back and press Finish when it ends.`),
       el('fieldset',{class:'sg'},el('legend',{},'Playing speed'),el('div',{},...sp)),el('p',{class:'fine'},'Playing it at 2× in that tab cuts the wait in half. Pick the same speed here so the times stay right.'),
@@ -400,12 +414,12 @@ function panel(){const l=cur.link,n=NAMES[l.kind],ok=!!player,p=el('section',{cl
   $('out').replaceChildren(p)}
 async function record(tab){
   const c=cur,me=run,scale=tab?+pickd('speed'):1;let st;show('resMsg','');
-  try{st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:8},audio:{suppressLocalAudioPlayback:!tab,echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:!tab,selfBrowserSurface:tab?'exclude':'include',surfaceSwitching:'exclude'})}
-  catch(e){if(me===run)show('resMsg',e.name==='NotAllowedError'?'Nothing was recorded, because the browser wasn\'t allowed to share the tab. Press the button again and choose Allow.':'This browser could not record the tab. Try Chrome or Edge on a PC, or upload the file.');return}
-  const kill=()=>st.getTracks().forEach(t=>t.stop());if(me!==run)return kill();
+  try{st=tab?await navigator.mediaDevices.getDisplayMedia({video:{frameRate:8},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},selfBrowserSurface:'exclude',surfaceSwitching:'exclude'}):await getShare()}
+  catch(e){if(me===run)show('resMsg',tab&&e.name==='NotAllowedError'?'Nothing was recorded, because no tab was shared. Press Capture and pick the tab.':shareMsg(e));return}
+  const kill=()=>{recording=false;clearTimeout(shareIdle);if(tab)st.getTracks().forEach(t=>t.stop());else shareIdle=setTimeout(releaseShare,6e5)};if(me!==run){if(tab)kill();return}
   if(!st.getAudioTracks().length){kill();return show('resMsg','That would have no sound. Press the button again, choose a browser tab, and keep "Also share tab audio" turned on.')}
+  recording=true;
   const vt=st.getVideoTracks()[0],sig=(ctl=new AbortController()).signal;
-  if(!tab&&window.CropTarget&&vt.cropTo)try{await vt.cropTo(await CropTarget.fromElement($('screen')))}catch{}
   const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:600000,audioBitsPerSecond:64000}),bits=[],map=[],mime=type.split(';')[0];
   // recorded seconds -> seconds in the real video, so buffering or faster playback can't shift the times
   const toReal=s=>{if(!pl)return s*scale;let k=map[0]||[0,0];for(const m of map){if(m[0]>s)break;k=m}return Math.min(c.dur||1e9,k[1]+(map.at(-1)===k?0:Math.min(1,s-k[0])))};
@@ -415,17 +429,24 @@ async function record(tab){
   step(1);status(tab?'Recording. Play the video in the other tab.':'Starting the video…');
   const aborted=await new Promise(done=>{let over=false;const fin=x=>{if(!over){over=true;done(x)}};
     sig.addEventListener('abort',()=>fin(true),{once:true});vt.addEventListener('ended',()=>fin(false));
-    c.top=el('section',{class:'panel',style:'margin-bottom:28px'},el('h2',{},tab?'Recording the other tab':c.link.kind==='fb'?'Now press play on the video':'The AI is getting its copy'),el('p',{},tab?'Early notes appear below while it plays. When the video ends, press Finish now.':'Early notes appear below while it plays, and it finishes by itself. Keep this tab in view. The sound is muted for you, but the AI still gets it.'),el('button',{class:'btn go',onclick:()=>fin(false)},'Finish now'));$('out').replaceChildren(c.top);
-    rec.start(1000);t0=performance.now();
-    if(pl){pl.onend=()=>{if(rt()>1.5&&top>0)setTimeout(()=>fin(false),400)};pl.seekTo(0);pl.playVideo()}
+    c.top=el('section',{class:'panel',style:'margin-bottom:28px'},el('h2',{},tab?'Recording the other tab':c.link.kind==='fb'?'Click the video once':'The AI is getting its copy'),el('p',{},tab?'Early notes appear below while it plays. When the video ends, press Finish now.':'Early notes appear below while it plays, and it finishes by itself. Keep this tab in view. The sound is muted for you, but the AI still gets it.'),el('button',{class:'btn go',onclick:()=>fin(false)},'Finish now'));$('out').replaceChildren(c.top);
+    const w0=performance.now();const begin=()=>{rec.start(1000);t0=performance.now()};
+    if(!pl)begin();else{pl.onend=()=>{if(t0&&rt()>1&&top>0)setTimeout(()=>fin(false),400)};pl.seekTo(0);pl.playVideo()}
     const early=async T=>{busy=true;due=T*2.2;try{const b=new Blob(bits,{type:mime});if(b.size>2e4&&b.size<INLINE){const d=clean(await ask([{...await inline(b,mime),videoMetadata:{fps:+pickFps(T,'quick').toFixed(2)}},{text:prompt(lang,T)+'\nThis is only the beginning of a video that is still playing, so describe what has happened so far.'}],full(T),'quick',peek.signal,null,''),0,T);
       if(!peek.signal.aborted&&me===run){c.data={highlights:d.highlights.map(x=>({...x,s:toReal(x.s)})),timeline:d.timeline.map(x=>({...x,s:toReal(x.s)})),tldr:'So far: '+d.tldr};render()}}}catch{}busy=false};
-    iv=setInterval(()=>{heard||=peak();const T=rt();if(T>due&&!busy&&(!pl||(top>8&&(!c.dur||c.dur-top>12))))early(T);
-      if(pl){const p=pl.getCurrentTime()||0,D=c.dur||pl.getDuration()||0;if(D)c.dur=D;if(D&&top>D*.7&&p<top-D*.5)return fin(false);top=Math.max(top,p);map.push([T,p]);if(D&&top>=D-.25&&T>D+3)return fin(false);
-        status(T>(c.link.kind==='fb'?1:6)&&top<.3?'Press play on the video to begin.':`Playing for the AI: ${fmt(p)}${D?' of '+fmt(D):''}${T>5&&top>4&&!heard?'. No sound so far. If it should have sound, turn it on in the player.':''}`)}
-      else status(`Recording: ${fmt(T)}${T>12&&!heard?'. No sound so far. Check that the video is playing and tab audio is shared.':''}`)},400)});
+    iv=setInterval(()=>{
+      if(!t0){const w=(performance.now()-w0)/1000; // recording begins the moment the video really moves
+        if((pl.getCurrentTime()||0)>.05){begin();$('out').querySelector('h2').textContent='The AI is getting its copy'}
+        else if(w>25&&pl.playMuted&&!c.silent){c.silent=true;pl.playMuted()}
+        else if(w>60)return fin(false);
+        else if(w>(c.link.kind==='fb'?1.5:5)){status(c.link.kind==='fb'?`Click the video once so it plays with sound. Otherwise it starts without sound in ${Math.max(0,Math.ceil(25-w))}s.`:'Click play on the video to begin.')}
+        return}
+      heard||=peak();const T=rt();if(T>due&&!busy&&(!pl||(top>8&&(!c.dur||c.dur-top>12))))early(T);
+      if(pl){const p=pl.getCurrentTime()||0,D=c.dur||pl.getDuration()||0;if(D)c.dur=D;if(D&&top>D*.7&&p<top-D*.5)return fin(false);top=Math.max(top,p);if(!map.length||T-map.at(-1)[0]>.3)map.push([T,p]);if(D&&top>=D-.25&&T>D+3)return fin(false);
+        status(T>6&&top<.3?'Waiting for the video…':`Playing for the AI: ${fmt(p)}${D?' of '+fmt(D):''}${T>5&&top>4&&!heard&&!c.silent?'. No sound so far. If it should have sound, turn it on in the player.':''}`)}
+      else status(`Recording: ${fmt(T)}${T>12&&!heard?'. No sound so far. Check that the video is playing and tab audio is shared.':''}`)},150)});
   clearInterval(iv);peek.abort();c.top=null;if(pl){pl.onend=null;try{pl.pauseVideo()}catch{}}
-  const len=rt();await new Promise(ok=>{if(rec.state==='inactive')return ok();rec.onstop=ok;rec.stop()});kill();ac?.close?.();
+  const len=t0?rt():0;await new Promise(ok=>{if(rec.state==='inactive')return ok();rec.onstop=ok;rec.stop()});kill();ac?.close?.();
   if(me!==run)return;if(aborted){status('');show('resMsg','Stopped.');return panel()}
   if(len<1.5||!bits.length||(pl&&top<.3)){status('');show('resMsg','The video did not play, so there was nothing to record. Press play on it once, then try again.');return panel()}
   const b=new File(bits,'capture.'+mime.slice(6),{type:mime});
@@ -449,7 +470,7 @@ function probe(f){return new Promise(ok=>{const u=URL.createObjectURL(f),v=el('v
   v.onloadedmetadata=()=>end({dur:isFinite(v.duration)?v.duration:0,w:v.videoWidth});v.onerror=()=>end({});v.src=u})}
 function place(b,aud){if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(b);vid=el(aud?'audio':'video',{src:blobUrl,controls:'',playsinline:'',preload:'metadata'});
   $('screen').classList.toggle('aud',!!aud);$('screen').replaceChildren(...(aud?[el('div',{class:'wv','aria-hidden':'true'},...bars(44,[5,6,17,29,38]))]:[]),vid)}
-function jump(s){s=Math.max(0,s);if(player?.seekTo){player.seekTo(s,true);player.playVideo()}else if(vid){vid.currentTime=s/(cur.scale||1);vid.play()}}
+function jump(s){releaseShare();s=Math.max(0,s);if(player?.seekTo){player.seekTo(s,true);player.playVideo()}else if(vid){vid.currentTime=s/(cur.scale||1);vid.play()}}
 function follow(){clearInterval(tick);tick=setInterval(()=>{const t=vid?vid.currentTime*(cur.scale||1):player?.getCurrentTime?.();if(!t||!cur?.data)return;const a=cur.data.timeline||[];let n=-1;a.forEach((x,i)=>{if(x.s<=t)n=i});
   document.querySelectorAll('[data-i]').forEach(e=>e.classList.toggle('on',+e.dataset.i===n))},500)}
 
@@ -510,16 +531,21 @@ async function start({id,file,rec}){
       out={...f,...join(got),_cut:f._cut||got.some(p=>p._cut)}}
     if(me!==run)return;
     c.data=real(out);c.at=Date.now();render();$('acts').hidden=false;
-    if(out._cut)show('resMsg','The AI stopped before finishing, so some parts may be missing. Try again for a full result.');else keep({id:c.id,link:c.link,aud:c.aud,title:c.title,dur:c.dur,at:c.at,data:c.data});
+    if(out._cut)show('resMsg','The AI stopped before finishing, so some parts may be missing. Try again for a full result.');else keep({id:c.id,silent:c.silent,link:c.link,aud:c.aud,title:c.title,dur:c.dur,at:c.at,data:c.data});
+    if(c.silent&&!out._cut)show('resMsg','These notes were made without sound, because the video was not clicked. Paste the link again and click the video once for full notes.');
   }catch(e){if(me!==run)return;if(e.name==='AbortError')show('resMsg','Stopped.');else{console.error(e);show('resMsg',explain(e))}$('acts').hidden=!c.data?.timeline?.length;if($('acts').hidden)$('out').append(el('button',{class:'btn',onclick:()=>rec?(openRes({...c,data:null},true),start({rec})):start({id,file})},'Try again'),' ',el('button',{class:'btn',onclick:home},'Back'))}
   finally{ups.forEach(remove);if(me===run)status('')}}
 
-function begin(x){if(!apiKey){$('keyBox').hidden=false;$('key').focus();show('formMsg','Add your free API key above first.');return}show('formMsg','');x.link?fromLink(x.link):start(x)}
+let pend=null;
+function begin(x){if(!apiKey){if($('hero').hidden)home();pend=x;$('keyBox').hidden=false;$('key').focus();show('formMsg','Add your free API key above. Your video starts as soon as you save it.');return}show('formMsg','');x.link?fromLink(x.link):start(x)}
 function takeFile(f){if(!f)return;if($('hero').hidden)home();if(/^(image\/(?!gif)|text\/|application\/pdf)/.test(f.type)&&ext(f)!=='ts')return show('formMsg','That is not a video or audio file.');if(!f.size)return show('formMsg','That file is empty.');begin({file:f})}
-$('form').onsubmit=e=>{e.preventDefault();const u=$('url').value.trim(),id=ytId(u),l=id?null:social(u);if(l&&/\/photo\//.test(l.url))return show('formMsg','That is a photo post, not a video.');if(l)return begin({link:l});if(!id)return show('formMsg','That does not look like a YouTube, TikTok or Facebook video link. For other sites, upload the file or capture it from a browser tab.');begin({id})};
+$('form').onsubmit=e=>{e.preventDefault();const u=$('url').value.trim(),id=ytId(u),l=id?null:social(u);if(l&&/\/photo\//.test(l.url))return $('hero').hidden&&home(),show('formMsg','That is a photo post, not a video.');if(l)return begin({link:l});if(!id)return show('formMsg','That does not look like a YouTube, TikTok or Facebook video link. For other sites, upload the file or capture it from a browser tab.');begin({id})};
+const findLink=t=>{const u=(t.match(/https?:\/\/\S+/i)||[t.trim()])[0];return !/\s/.test(u)&&(ytId(u)||social(u))?u:null};
+function go(u){if($('hero').hidden&&!apiKey)home();$('url').value=u;$('form').onsubmit({preventDefault(){}})}
+document.addEventListener('paste',e=>{if(e.target.id==='key')return;const f=e.clipboardData?.files?.[0];if(f){e.preventDefault();return takeFile(f)}const u=findLink(e.clipboardData?.getData('text')||'');if(u){e.preventDefault();go(u)}});
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';takeFile(f)};
-const fm=$('form');fm.ondragover=e=>{e.preventDefault();fm.classList.add('drop')};fm.ondragleave=()=>fm.classList.remove('drop');fm.ondrop=e=>{e.preventDefault();fm.classList.remove('drop');takeFile(e.dataTransfer.files[0])};
-$('keyBox').onsubmit=e=>{e.preventDefault();const k=$('key').value.trim();if(!k)return;apiKey=k;const ok=store.set('key',k);$('key').value='';$('keyBox').hidden=true;$('forget').hidden=false;show('formMsg',ok?'':'Key works for this visit, but this browser would not save it.');$('url').focus()};
+const fm=$('form');fm.ondragover=e=>{e.preventDefault();fm.classList.add('drop')};fm.ondragleave=()=>fm.classList.remove('drop');fm.ondrop=e=>{e.preventDefault();fm.classList.remove('drop');const f=e.dataTransfer.files[0],u=f?null:findLink(e.dataTransfer.getData('text')||'');if(u)go(u);else takeFile(f)};
+$('keyBox').onsubmit=e=>{e.preventDefault();const k=$('key').value.trim();if(!k)return;apiKey=k;const ok=store.set('key',k);$('key').value='';$('keyBox').hidden=true;$('forget').hidden=false;show('formMsg',ok?'':'Key works for this visit, but this browser would not save it.');if(pend){const x=pend;pend=null;begin(x)}else $('url').focus()};
 $('forget').onclick=()=>{apiKey='';store.set('key','');$('forget').hidden=true};
 $('keyBtn').onclick=()=>{if($('hero').hidden){home();$('keyBox').hidden=false}else $('keyBox').hidden=!$('keyBox').hidden;if(!$('keyBox').hidden)$('key').focus()};
 $('home').onclick=$('again').onclick=home;$('stop').onclick=()=>ctl?.abort();
