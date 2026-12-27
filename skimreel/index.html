@@ -366,12 +366,12 @@ const canCapture=()=>!!navigator.mediaDevices?.getDisplayMedia&&!!window.MediaRe
 const upBtn=t=>el('button',{class:'btn',onclick:()=>$('file').click()},t);
 async function fromLink(l){
   openRes({link:l});const me=run,c=cur;stepList=['Open','Record','Upload','Analyze'];step(0);
-  if(l.kind!=='tab'){status(`Opening the ${NAMES[l.kind]} video…`);const x=await openLink(l);if(me!==run)return;c.dur=x.dur||0;c.title=x.title||NAMES[l.kind]+' video';$('title').textContent=c.title;status('')}
-  else{c.title='Browser tab';$('screen').replaceChildren(el('p',{},'Your recording will appear here.'))}
+  if(l.kind!=='tab'){status(`Opening the ${NAMES[l.kind]} video…`);const x=await openLink(l);if(me!==run)return;c.dur=x.dur||0;c.title=x.title||'';$('title').textContent=c.title||NAMES[l.kind]+' video';status('')}
+  else{$('title').textContent='Browser tab';$('screen').replaceChildren(el('p',{},'Your recording will appear here.'))}
   panel()}
 function panel(){const l=cur.link,n=NAMES[l.kind],ok=!!player,p=el('section',{class:'panel'}),saves=l.kind==='tt'?'In TikTok, tap Share, then Save video. On a PC, right-click the video and choose Download video. Then upload it here. Some creators turn saving off.':'Record it with your phone\'s screen recorder, then upload the recording here.';
   if(!canCapture())p.append(el('h2',{},n?`Get the ${n} video to the AI`:'Use a PC for this'),el('p',{},n?`${n} doesn't let websites take a video from its link, and phone browsers can't record a page. `+saves:'Capturing a tab needs Chrome or Edge on a PC. On a phone, upload the video file instead.'),upBtn('Upload the video'));
-  else if(ok)p.append(el('h2',{},'Ready for the AI to watch'),el('p',{},`${n} doesn't let websites take the video file, so SkimReel plays it here and records it for the AI.${cur.dur?` This takes about ${fmt(cur.dur+1)}, the length of the video.`:''} When Chrome asks, choose Allow, and keep this tab in view until it finishes.`),el('button',{class:'btn go',onclick:()=>record(false)},'Start'),
+  else if(ok)p.append(el('h2',{},'Ready for the AI to watch'),el('p',{},`${n} doesn't let websites take the video file, so SkimReel plays it here and records it for the AI.${cur.dur?` This takes about ${fmt(cur.dur+1)}, the length of the video.`:''} When Chrome asks, choose Allow${l.kind==='fb'?', then press play on the video':''}. Keep this tab in view until it finishes.`),el('button',{class:'btn go',onclick:()=>record(false)},'Start'),
       ...(l.kind==='tt'?[el('h3',{},'Faster way'),el('p',{},saves),upBtn('Upload the video')]:[]));
   else{const sp=['1','1.5','2'].map((v,i)=>el('label',{},el('input',{type:'radio',name:'speed',value:v,...(i?{}:{checked:''})}),el('span',{},v+'×')));
     p.append(el('h2',{},n?`This ${n} video can't play here`:'Capture a video from another tab'),el('p',{},`${n?'It may be private, removed or blocked from other sites. If you can watch it yourself, capture it from its own tab. ':''}Open the video in a separate window and pause it at the start. Press Capture, pick that tab, keep "Also share tab audio" on, then play the video. Come back and press Finish when it ends.`),
@@ -393,12 +393,12 @@ async function record(tab){
   step(1);status(tab?'Recording. Play the video in the other tab.':'Starting the video…');
   const aborted=await new Promise(done=>{let over=false;const fin=x=>{if(!over){over=true;done(x)}};
     sig.addEventListener('abort',()=>fin(true),{once:true});vt.addEventListener('ended',()=>fin(false));
-    $('out').replaceChildren(el('section',{class:'panel'},el('h2',{},tab?'Recording the other tab':'The AI is getting its copy'),el('p',{},tab?'When the video ends, press Finish.':'Keep this tab in view. It finishes by itself when the video ends. The sound is muted for you, but the AI still gets it.'),el('button',{class:'btn go',onclick:()=>fin(false)},'Finish now')));
+    $('out').replaceChildren(el('section',{class:'panel'},el('h2',{},tab?'Recording the other tab':c.link.kind==='fb'?'Now press play on the video':'The AI is getting its copy'),el('p',{},tab?'When the video ends, press Finish.':'Keep this tab in view. It finishes by itself when the video ends. The sound is muted for you, but the AI still gets it.'),el('button',{class:'btn go',onclick:()=>fin(false)},'Finish now')));
     rec.start(1000);t0=performance.now();
     if(pl){pl.onend=()=>{if(rt()>1.5&&top>0)setTimeout(()=>fin(false),400)};pl.seekTo(0);pl.playVideo()}
     iv=setInterval(()=>{heard||=peak();const T=rt();
       if(pl){const p=pl.getCurrentTime()||0,D=c.dur||pl.getDuration()||0;if(D)c.dur=D;if(D&&top>D*.7&&p<top-D*.5)return fin(false);top=Math.max(top,p);map.push([T,p]);if(D&&top>=D-.25&&T>D+3)return fin(false);
-        status(T>6&&top<.3?'Waiting for the video. If it is paused, press play on it.':`Playing for the AI: ${fmt(p)}${D?' of '+fmt(D):''}${T>5&&!heard?'. No sound so far. If it should have sound, turn it on in the player.':''}`)}
+        status(T>(c.link.kind==='fb'?1:6)&&top<.3?'Press play on the video to begin.':`Playing for the AI: ${fmt(p)}${D?' of '+fmt(D):''}${T>5&&top>4&&!heard?'. No sound so far. If it should have sound, turn it on in the player.':''}`)}
       else status(`Recording: ${fmt(T)}${T>12&&!heard?'. No sound so far. Check that the video is playing and tab audio is shared.':''}`)},400)});
   clearInterval(iv);if(pl){pl.onend=null;try{pl.pauseVideo()}catch{}}
   const len=rt();await new Promise(ok=>{if(rec.state==='inactive')return ok();rec.onstop=ok;rec.stop()});kill();ac?.close?.();
